@@ -179,6 +179,25 @@ remote-shell visual acceptance. Shared EXL header/footer still require network a
 in normal local use. A browser abort does not stop provider work already running on
 the backend; existing bounded provider timeout/retry behavior remains unchanged.
 
+### My Hub shell and responsive layout (Phase 24, scoped)
+
+The approved `shell-layout-only` implementation adds a 224px desktop sidebar and,
+below 900px, a Navigation band with an accessible native modal drawer. Only My Hub
+navigates, preserving the complete current URL; the other five entries are readable
+static labels. Normal My Hub does not load or mount this opt-in shell.
+
+The new mandatory Hero Carousel remains deferred: its backend-owned payload and
+one-plus-five composition require separate approval. The existing text-only `hero`
+is not that carousel. Every valid returned block occurrence and its source order
+remain intact, within the unchanged six-instance limit.
+
+The [Phase 24 implementation and validation report](docs/exl-academy-my-hub-phase24-implementation.md)
+records 190 passing frontend tests, all ten learners at nine native Chrome widths,
+the passing drawer follow-up and actual outage/Retry evidence. It also retains the
+failed capture results for six footer icons resolving to missing local paths; those
+captures are not complete branded-shell acceptance. No Adobe shell replacement,
+backend change or Phase 25 implementation is included.
+
 ### New learning block authoring laboratory (Phase 16)
 
 With the same AEM CLI draft command above, open

@@ -3,6 +3,7 @@ import {
   requestMockLearnerPage, validateMockLearnerPage, parseMockEdsSection,
 } from './mock-learner-page-api.js';
 import prepareLocalEdsAssets from './mock-learner-eds.js';
+import createMockMyHubShell from './mock-my-hub-shell.js';
 
 const instances = new WeakMap();
 
@@ -35,7 +36,9 @@ async function mount(main, dependencies) {
   const results = element(doc, 'div', '', 'mock-learner-page-results');
   wrapper.append(heading, intro, status, retry);
   controls.append(wrapper);
-  main.replaceChildren(controls, results);
+  const { root, content } = createMockMyHubShell(doc, window);
+  content.append(controls, results);
+  main.replaceChildren(root);
   main.dataset.mockLearnerState = 'loading';
   main.setAttribute('aria-busy', 'true');
 

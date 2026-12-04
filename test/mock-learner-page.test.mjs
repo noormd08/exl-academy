@@ -68,6 +68,22 @@ function findTag(main, tag) {
   return main.querySelectorAll('*').find((node) => node.tagName === tag.toUpperCase());
 }
 
+function pageControls(main) {
+  const controls = main.querySelectorAll('*').find((node) => node.classList.contains('mock-learner-page-controls'));
+  assert.ok(controls);
+  return controls;
+}
+
+function pageResults(main) {
+  const results = main.querySelectorAll('*').find((node) => node.classList.contains('mock-learner-page-results'));
+  assert.ok(results);
+  return results;
+}
+
+function retryButton(main) {
+  return findTag(pageControls(main), 'button');
+}
+
 function controlledSection(section, doc) {
   const outer = doc.createElement('div');
   const block = doc.createElement('div');
@@ -81,6 +97,7 @@ beforeEach(() => {
   const location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_001');
   globalThis.window = {
     location,
+    matchMedia: () => ({ matches: false, addEventListener: () => {} }),
     history: { replaceState: () => { throw new Error('URL-only learner selection must not rewrite history.'); } },
     hlx: { codeBasePath: '' },
   };
@@ -127,14 +144,14 @@ test('all ten URL profiles flow through the existing API utility and reload inde
     // eslint-disable-next-line no-await-in-loop
     await controller.ready;
     assert.equal(main.dataset.mockLearnerState, 'ready');
-    const controls = main.children[0];
+    const controls = pageControls(main);
     assert.equal(findTag(controls, 'select'), undefined);
     assert.equal(findTag(controls, 'label'), undefined);
     assert.equal(findTag(controls, 'option'), undefined);
     assert.equal(findTag(controls, 'input'), undefined);
     assert.deepEqual(controls.querySelectorAll('*').filter((node) => node.tagName === 'BUTTON')
       .map((node) => node.textContent), ['Retry']);
-    assert.equal(main.children[1].children[0].children[0].textContent, `${id}: ${label}`);
+    assert.equal(pageResults(main).children[0].children[0].textContent, `${id}: ${label}`);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url, `http://127.0.0.1:9081/api/mock/learners/${id}/page`);
     assert.equal(calls[0].options.cache, 'no-store');
@@ -222,7 +239,7 @@ test('response validation rejects unknown blocks, broken indexes, wrong metadata
   assert.throws(() => validateMockLearnerPage(null), MockLearnerPageError);
 });
 
-test('URL-selected page mounts once, waits for decoration, and keeps shell outside main', async () => {
+test('URL-selected page mounts once, waits for decoration, and keeps EXL shell outside main', async () => {
   const main = document.createElement('main');
   const header = document.createElement('header');
   const footer = document.createElement('footer');
@@ -241,7 +258,7 @@ test('URL-selected page mounts once, waits for decoration, and keeps shell outsi
   assert.equal(findTag(main, 'select'), undefined);
   assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
   assert.equal(main.dataset.mockLearnerState, 'loading');
-  assert.equal(main.children[1].children.length, 0);
+  assert.equal(pageResults(main).children.length, 0);
   finishDecoration();
   await controller.ready;
   assert.equal(main.dataset.mockLearnerState, 'ready');
@@ -265,13 +282,13 @@ test('a URL-selected reload cancels the old request and ignores its later stale 
   window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_002');
   const reloading = controller.load(window.location.searchParams.get('learner'));
   assert.equal(requests[0].signal.aborted, true);
-  assert.equal(main.children[1].children.length, 0);
+  assert.equal(pageResults(main).children.length, 0);
   requests[1].resolve(responseFor('hero', 'Business result'));
   await reloading;
-  assert.equal(main.children[1].children[0].children[0].textContent, 'Business result');
+  assert.equal(pageResults(main).children[0].children[0].textContent, 'Business result');
   requests[0].resolve(responseFor('cards', 'Stale Developer result'));
   await controller.ready;
-  assert.equal(main.children[1].children[0].children[0].textContent, 'Business result');
+  assert.equal(pageResults(main).children[0].children[0].textContent, 'Business result');
   assert.equal(window.location.search.includes('learner=DEMO_USER_002'), true);
 });
 
@@ -301,7 +318,7 @@ test('a URL-selected reload preserves query flags and ignores earlier delayed de
   finishEarlierDecoration();
   await controller.ready;
   assert.equal(main.dataset.mockLearnerState, 'ready');
-  assert.equal(main.children[1].children[0].children[0].textContent, 'DEMO_USER_007');
+  assert.equal(pageResults(main).children[0].children[0].textContent, 'DEMO_USER_007');
   assert.deepEqual(window.location.searchParams.getAll('learner'), ['DEMO_USER_007', 'DEMO_USER_010']);
   assert.equal(window.location.searchParams.get('mockLearnerPage'), '1');
   assert.equal(window.location.searchParams.get('campaign'), 'demo');
@@ -325,10 +342,10 @@ test('API and parsing failures show retry, clear results, and do not fabricate a
     },
   });
   await controller.ready;
-  const retry = findTag(main, 'button');
+  const retry = retryButton(main);
   assert.equal(main.dataset.mockLearnerState, 'error');
   assert.equal(retry.hidden, false);
-  assert.equal(main.children[1].children.length, 0);
+  assert.equal(pageResults(main).children.length, 0);
   retry.dispatch('click');
   await controller.load('DEMO_USER_001');
   assert.equal(main.dataset.mockLearnerState, 'ready');
@@ -336,7 +353,7 @@ test('API and parsing failures show retry, clear results, and do not fabricate a
   invalidHtml = true;
   await controller.load('DEMO_USER_003');
   assert.equal(main.dataset.mockLearnerState, 'error');
-  assert.equal(main.children[1].children.length, 0);
+  assert.equal(pageResults(main).children.length, 0);
 });
 
 test('Retry reads the current URL without restoring a previous learner or changing the URL', async () => {
@@ -355,11 +372,11 @@ test('Retry reads the current URL without restoring a previous learner or changi
   assert.equal(main.dataset.mockLearnerState, 'error');
   window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_010&campaign=demo#learning');
   const { href } = window.location;
-  findTag(main, 'button').dispatch('click');
+  retryButton(main).dispatch('click');
   await controller.load('DEMO_USER_010');
   assert.deepEqual(calls, ['DEMO_USER_001', 'DEMO_USER_010']);
   assert.equal(main.dataset.mockLearnerState, 'ready');
-  assert.equal(main.children[1].children[0].children[0].textContent, 'DEMO_USER_010');
+  assert.equal(pageResults(main).children[0].children[0].textContent, 'DEMO_USER_010');
   assert.equal(window.location.href, href);
 });
 
@@ -379,7 +396,7 @@ test('an all-omitted response becomes a truthful plain empty state', async () =>
   });
   await controller.ready;
   assert.equal(main.dataset.mockLearnerState, 'empty');
-  assert.equal(main.children[1].children.length, 0);
+  assert.equal(pageResults(main).children.length, 0);
   assert.match(main.querySelectorAll('*').find((node) => node.attributes.some(({ name }) => name === 'role')).textContent, /No sections/);
 });
 
@@ -403,7 +420,7 @@ test('missing, invalid, empty and malformed URL learners fail without requesting
     const alert = main.querySelectorAll('*').find((node) => node.attributes
       .some(({ name, value }) => name === 'role' && value === 'alert'));
     assert.equal(alert.textContent, 'Unknown or missing synthetic demo learner. Provide a valid learner ID in the URL.');
-    assert.equal(findTag(main, 'button').hidden, false);
+    assert.equal(retryButton(main).hidden, false);
   }
 });
 
@@ -431,7 +448,7 @@ test('repeated learner query parameters retain deterministic first-occurrence se
     await controller.ready;
     assert.deepEqual(calls, expected ? [expected] : []);
     assert.equal(main.dataset.mockLearnerState, expected ? 'ready' : 'error');
-    if (expected) assert.equal(main.children[1].children[0].children[0].textContent, expected);
+    if (expected) assert.equal(pageResults(main).children[0].children[0].textContent, expected);
   }
 });
 
@@ -444,7 +461,7 @@ test('a decoration failure never marks the page ready or displays partial conten
   });
   await controller.ready;
   assert.equal(main.dataset.mockLearnerState, 'error');
-  assert.equal(main.children[1].children.length, 0);
+  assert.equal(pageResults(main).children.length, 0);
 });
 
 test('asset preparation failure is explicit and retry prepares assets before making a page request', async () => {
@@ -463,11 +480,56 @@ test('asset preparation failure is explicit and retry prepares assets before mak
   await controller.ready;
   assert.equal(main.dataset.mockLearnerState, 'error');
   assert.equal(requests, 0);
-  findTag(main, 'button').dispatch('click');
+  retryButton(main).dispatch('click');
   await controller.load('DEMO_USER_001');
   assert.equal(preparations, 2);
   assert.equal(requests, 1);
   assert.equal(main.dataset.mockLearnerState, 'ready');
+});
+
+test('ordinary, nonlocal and custom-demo URLs never mount the dashboard shell or request a page', async () => {
+  const urls = [
+    'http://localhost:3000/my-hub',
+    'http://localhost:3000/my-hub?learner=DEMO_USER_010',
+    'http://localhost:3000/my-hub?mockLearnerPage=1&mockForYou=1&learner=DEMO_USER_010',
+    'https://example.test/my-hub?mockLearnerPage=1&learner=DEMO_USER_010',
+  ];
+  for (let index = 0; index < urls.length; index += 1) {
+    window.location = new URL(urls[index]);
+    const main = document.createElement('main');
+    // eslint-disable-next-line no-await-in-loop
+    await assert.rejects(initMockLearnerPage(main, {
+      prepareAssets: async () => { throw new Error('Must not prepare demo assets'); },
+      requestPage: async () => { throw new Error('Must not request a synthetic page'); },
+    }), /local opt-in only/);
+    assert.equal(main.children.length, 0);
+    assert.equal(main.dataset.mockLearnerState, undefined);
+  }
+});
+
+test('the shell preserves all six returned occurrences and their order without injecting another Hero', async () => {
+  const names = ['hero', 'cards', 'columns', 'learning-stats', 'cards', 'hero'];
+  const main = document.createElement('main');
+  const controller = await initMockLearnerPage(main, {
+    prepareAssets: async () => ({ decorate: async () => {} }),
+    requestPage: async () => ({
+      ...responseFor(),
+      sections: names.map((block, planIndex) => ({ block, planIndex, html: `Source occurrence ${planIndex}` })),
+    }),
+    parseSection: controlledSection,
+  });
+  await controller.ready;
+  assert.equal(main.dataset.mockLearnerState, 'ready');
+  const renderedNames = pageResults(main).children
+    .map((section) => section.children[0].className);
+  assert.deepEqual(renderedNames, names);
+  assert.equal(pageResults(main).children.length, 6);
+  const hasNewHero = main.querySelectorAll('*')
+    .some((node) => node.classList.contains('personalized-hero-carousel'));
+  assert.equal(hasNewHero, false);
+  const shells = main.querySelectorAll('*')
+    .filter((node) => node.classList.contains('mock-my-hub-shell'));
+  assert.equal(shells.length, 1);
 });
 
 test('local asset preparation completes before shell mutation and reused decorators never resolve remote assets', async () => {

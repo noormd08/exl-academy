@@ -7,7 +7,7 @@ main[data-mock-learner-state] {
   --exl-learning-type-card: 18px;
   --exl-learning-focus: var(--link-hover-color, #1d3ecf);
 
-  padding-block: 24px 48px;
+  padding: 0;
   background: var(--background-color, white);
   color: var(--text-color, #131313);
   font-size: 16px;
@@ -15,19 +15,151 @@ main[data-mock-learner-state] {
   overflow-wrap: anywhere;
 }
 
-.mock-learner-page-controls,
-.mock-learner-page-controls *,
-.mock-learner-page-results,
-.mock-learner-page-results * {
+.mock-my-hub-shell,
+.mock-my-hub-shell * {
   box-sizing: border-box;
 }
 
-main > .mock-learner-page-controls {
+main > .mock-my-hub-shell {
+  --mock-my-hub-header-offset: 0px;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  min-height: calc(100dvh - var(--mock-my-hub-header-offset));
   margin: 0;
-  padding: 0 var(--exl-learning-gutter) var(--exl-learning-section-gap);
+  padding: 0;
 }
 
-main > .mock-learner-page-controls > .default-content-wrapper {
+.mock-my-hub-content {
+  min-width: 0;
+  padding-bottom: 48px;
+}
+
+.mock-my-hub-sidebar {
+  align-self: stretch;
+  display: none;
+  min-width: 0;
+  border-inline-end: 1px solid #dadada;
+  background: var(--light-color, #f8f8f8);
+}
+
+.mock-my-hub-sidebar-content {
+  padding: 24px 16px;
+}
+
+.mock-my-hub-title {
+  margin: 0 12px 24px;
+  font-family: var(--heading-font-family, arial, sans-serif);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.mock-my-hub-navigation ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mock-my-hub-navigation li {
+  min-width: 0;
+}
+
+.mock-my-hub-navigation :is(a, .mock-my-hub-static) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-inline-start: 3px solid transparent;
+  border-radius: 0 8px 8px 0;
+  padding: 10px 12px;
+  color: var(--dark-color, #505050);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.mock-my-hub-navigation .mock-my-hub-current {
+  border-color: var(--link-color, #3b63fb);
+  background: #eef2ff;
+  color: var(--link-hover-color, #1d3ecf);
+  text-decoration: none;
+}
+
+.mock-my-hub-navigation .mock-my-hub-current:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mock-my-hub-static {
+  cursor: default;
+}
+
+.mock-my-hub-navigation-notice {
+  margin: 24px 12px 0;
+  color: var(--dark-color, #505050);
+  font-size: 14px;
+}
+
+.mock-my-hub-navigation-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  border-bottom: 1px solid #dadada;
+  padding-inline: var(--exl-learning-gutter);
+  background: var(--light-color, #f8f8f8);
+}
+
+.mock-my-hub-active-label {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mock-my-hub-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline: 0 auto;
+  width: min(280px, calc(100% - 32px));
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border: 0;
+  border-inline-end: 1px solid #dadada;
+  padding: 16px;
+  overflow: auto;
+  background: var(--background-color, white);
+  color: var(--text-color, #131313);
+}
+
+.mock-my-hub-drawer::backdrop {
+  background: rgb(19 19 19 / 35%);
+}
+
+.mock-my-hub-drawer-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.mock-my-hub-drawer-heading h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.mock-my-hub-content > .mock-learner-page-controls {
+  margin: 0;
+  padding: 24px var(--exl-learning-gutter) var(--exl-learning-section-gap);
+}
+
+.mock-learner-page-controls > .default-content-wrapper {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px 16px;
@@ -85,21 +217,42 @@ main > .mock-learner-page-controls > .default-content-wrapper {
   display: none;
 }
 
-main > .mock-learner-page-results {
+.mock-my-hub-shell :is(.mock-my-hub-navigation-band, .mock-my-hub-drawer) button {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 16px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.mock-my-hub-shell :is(.mock-my-hub-navigation a, .mock-my-hub-navigation-band button, .mock-my-hub-drawer button):focus-visible {
+  outline: 3px solid var(--exl-learning-focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px white;
+}
+
+.mock-my-hub-content > .mock-learner-page-results {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--exl-learning-section-gap);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--exl-learning-section-gap) 16px;
   max-width: calc(var(--exl-learning-content-max) + 2 * var(--exl-learning-gutter));
   margin-block: 0;
   margin-inline: auto;
   padding-inline: var(--exl-learning-gutter);
+  container: mock-my-hub-results / inline-size;
 }
 
-main[data-mock-learner-state="loading"] > .mock-learner-page-results {
+main[data-mock-learner-state="loading"] .mock-learner-page-results {
   min-height: 192px;
 }
 
 .mock-learner-page-results > .section {
+  grid-column: 1 / -1;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -178,6 +331,12 @@ main[data-mock-learner-state="loading"] > .mock-learner-page-results {
   font-size: 14px;
 }
 
+@media (width < 360px) {
+  main[data-mock-learner-state] {
+    --exl-learning-type-page: 28px;
+  }
+}
+
 @media (width >= 600px) {
   main[data-mock-learner-state] {
     --exl-learning-gutter: 24px;
@@ -185,13 +344,18 @@ main[data-mock-learner-state="loading"] > .mock-learner-page-results {
     --exl-learning-type-section: 24px;
     --exl-learning-type-card: 20px;
 
-    padding-block: 32px 64px;
   }
 
-  .mock-learner-page-results .cards > ul,
-  .mock-learner-page-results .columns > div {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+  .mock-my-hub-content {
+    padding-bottom: 64px;
+  }
+
+  .mock-my-hub-content > .mock-learner-page-controls {
+    padding-top: 32px;
+  }
+
+  .mock-my-hub-content > .mock-learner-page-results {
+    column-gap: 20px;
   }
 }
 
@@ -203,26 +367,116 @@ main[data-mock-learner-state="loading"] > .mock-learner-page-results {
     --exl-learning-type-section: 28px;
   }
 
+  main > .mock-my-hub-shell {
+    grid-template-columns: 224px minmax(0, 1fr);
+  }
+
+  .mock-my-hub-sidebar {
+    display: block;
+  }
+
+  .mock-my-hub-sidebar-content {
+    position: sticky;
+    top: var(--mock-my-hub-header-offset);
+    max-height: calc(100dvh - var(--mock-my-hub-header-offset));
+    overflow: auto;
+  }
+
+  .mock-my-hub-navigation-band {
+    display: none;
+  }
+
+  .mock-my-hub-content > .mock-learner-page-results {
+    column-gap: 24px;
+  }
+
   .mock-learner-page-results .hero {
     padding: 32px;
   }
 
-  .mock-learner-page-results .cards > ul,
-  .mock-learner-page-results .columns > div {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 24px;
+}
+
+.mock-my-hub-shell .mock-learner-page-results :is(.learning-stats, .continue-learning, .recommended-learning, .skills-development, .explore-categories, .achievements) .learning-grid {
+  --exl-learning-columns: 1;
+}
+
+@container mock-my-hub-results (width >= 320px) {
+  .mock-my-hub-shell .mock-learner-page-results :is(.learning-stats, .explore-categories) .learning-grid:has(> :nth-child(2)) {
+    --exl-learning-columns: 2;
+  }
+}
+
+@container mock-my-hub-results (width >= 560px) {
+  .mock-my-hub-shell .mock-learner-page-results :is(.continue-learning, .recommended-learning, .achievements) .learning-grid:has(> :nth-child(2)) {
+    --exl-learning-columns: 2;
   }
 
-  .mock-learner-page-results .cards > ul:not(:has(> :nth-child(3))) {
+  .mock-my-hub-shell .mock-learner-page-results .cards > ul:has(> :nth-child(2)),
+  .mock-my-hub-shell .mock-learner-page-results .columns > div {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-.mock-learner-page-results .cards > ul:not(:has(> :nth-child(2))) {
-  grid-template-columns: minmax(0, 1fr);
+@container mock-my-hub-results (width >= 840px) {
+  .mock-my-hub-shell .mock-learner-page-results :is(.learning-stats, .explore-categories) .learning-grid:has(> :nth-child(4)) {
+    --exl-learning-columns: 4;
+  }
+
+  .mock-my-hub-shell .mock-learner-page-results :is(.continue-learning, .recommended-learning, .achievements) .learning-grid:has(> :nth-child(3)) {
+    --exl-learning-columns: 3;
+  }
+
+  .mock-my-hub-shell .mock-learner-page-results .skills-development .learning-grid:has(> :nth-child(2)) {
+    --exl-learning-columns: 2;
+  }
+
+  .mock-my-hub-shell .mock-learner-page-results .cards > ul:has(> :nth-child(3)),
+  .mock-my-hub-shell .mock-learner-page-results .columns > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 600px) {
+  .mock-learner-page-results .cards > ul,
+  .mock-learner-page-results .columns > div {
+    gap: 20px;
+  }
+}
+
+@media (width >= 900px) {
+  .mock-learner-page-results .cards > ul,
+  .mock-learner-page-results .columns > div {
+    gap: 24px;
+  }
+}
+
+@media (width >= 1200px) {
+  .mock-my-hub-shell .mock-learner-page-results > .section:has(.skills-development):has(+ .section .achievements),
+  .mock-my-hub-shell .mock-learner-page-results > .section:has(.skills-development) + .section:has(.achievements) {
+    grid-column: span 6;
+  }
+
+  .mock-my-hub-shell .mock-learner-page-results > .section:has(.skills-development):has(+ .section .achievements) .learning-grid,
+  .mock-my-hub-shell .mock-learner-page-results > .section:has(.skills-development) + .section:has(.achievements) .learning-grid {
+    --exl-learning-columns: 1;
+  }
 }
 
 @media (forced-colors: active) {
+  .mock-my-hub-navigation .mock-my-hub-current {
+    border-color: highlight;
+    background: canvas;
+    color: linktext;
+  }
+
+  .mock-my-hub-sidebar,
+  .mock-my-hub-navigation-band,
+  .mock-my-hub-drawer {
+    border-color: canvastext;
+    background: canvas;
+    color: canvastext;
+  }
+
   .mock-learner-page-controls :is([role="status"], [role="alert"]) {
     border-color: canvastext;
     background: canvas;
@@ -230,6 +484,11 @@ main[data-mock-learner-state="loading"] > .mock-learner-page-results {
   }
 
   .mock-learner-page-controls button:focus-visible {
+    outline-color: highlight;
+    box-shadow: none;
+  }
+
+  .mock-my-hub-shell :is(.mock-my-hub-navigation a, .mock-my-hub-navigation-band button, .mock-my-hub-drawer button):focus-visible {
     outline-color: highlight;
     box-shadow: none;
   }
