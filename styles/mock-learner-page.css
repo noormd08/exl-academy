@@ -5,7 +5,6 @@ main[data-mock-learner-state] {
   --exl-learning-type-page: 32px;
   --exl-learning-type-section: 22px;
   --exl-learning-type-card: 18px;
-  --exl-learning-control-border: #767676;
   --exl-learning-focus: var(--link-hover-color, #1d3ecf);
 
   padding-block: 24px 48px;
@@ -50,28 +49,6 @@ main > .mock-learner-page-controls > .default-content-wrapper {
   color: var(--dark-color, #505050);
 }
 
-.mock-learner-page-controls label {
-  display: block;
-  align-self: center;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.mock-learner-page-controls select {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  max-width: 28rem;
-  margin: 0;
-  border: 1px solid var(--exl-learning-control-border);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: var(--background-color, white);
-  color: var(--text-color, #131313);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
 .mock-learner-page-controls :is([role="status"], [role="alert"]) {
   margin: 12px 0 0;
   border-inline-start: 3px solid var(--link-color, #3b63fb);
@@ -98,7 +75,7 @@ main > .mock-learner-page-controls > .default-content-wrapper {
   white-space: normal;
 }
 
-.mock-learner-page-controls :is(select, button):focus-visible {
+.mock-learner-page-controls button:focus-visible {
   outline: 3px solid var(--exl-learning-focus);
   outline-offset: 3px;
   box-shadow: 0 0 0 2px white;
@@ -211,18 +188,6 @@ main[data-mock-learner-state="loading"] > .mock-learner-page-results {
     padding-block: 32px 64px;
   }
 
-  main > .mock-learner-page-controls > .default-content-wrapper {
-    grid-template-columns: max-content minmax(0, 1fr);
-  }
-
-  .mock-learner-page-controls :is(h1, h1 + p, [role="status"], [role="alert"]) {
-    grid-column: 1 / -1;
-  }
-
-  .mock-learner-page-controls select {
-    font-size: 16px;
-  }
-
   .mock-learner-page-results .cards > ul,
   .mock-learner-page-results .columns > div {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -264,7 +229,7 @@ main[data-mock-learner-state="loading"] > .mock-learner-page-results {
     color: canvastext;
   }
 
-  .mock-learner-page-controls :is(select, button):focus-visible {
+  .mock-learner-page-controls button:focus-visible {
     outline-color: highlight;
     box-shadow: none;
   }

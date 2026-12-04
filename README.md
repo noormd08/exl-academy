@@ -70,13 +70,14 @@ npm run start:mock-for-you
 aem up --no-open --no-stop-other --html-folder drafts --html-mount /
 ```
 
-Open `http://localhost:3000/my-hub?mockLearnerPage=1`.
-Phase 13 expands the existing selector to ten fictional profiles without changing its
-UI or the original three profiles. The available roster is:
+Open `http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_001`.
+Phase 22 removes the visible learner selector. Manually enter the learner parameter
+and navigate or reload; no profile is selected automatically. The ten fictional profiles
+and the original three profiles' data are unchanged. The available roster is:
 
 | Learner ID | Role | Learning interests |
 |---|---|---|
-| `DEMO_USER_001` | Developer (default) | AEM, content fragments, AEP, experience platform |
+| `DEMO_USER_001` | Developer | AEM, content fragments, AEP, experience platform |
 | `DEMO_USER_002` | Business | Marketo, journeys, campaigns |
 | `DEMO_USER_003` | Manager | Workfront, proof |
 | `DEMO_USER_004` | Data Scientist | Python, SQL, Machine Learning |
@@ -103,8 +104,8 @@ all ten default learners have explicit fictional activity, with different histor
 Developer has eight course/two program snapshots; New Joiner has two courses, no
 program enrollment and 15 recorded session minutes. The original four records are
 not duplicated or rewritten. Goals, skill evidence/assessments, session time and explicit
-awards are available in backend context. The live learner-page consumer still uses only
-Cards, Columns and Hero; the separate Phase 16 components below are not wired to that data.
+awards are available in backend context. Phases 17-18 connected all eleven supported
+block names to this pipeline, subject to the backend's source-availability gates.
 See the [activity schema and evidence guide](../exl-academy-backend/README.md#rich-synthetic-learner-activity-phase-15).
 
 Ready-to-use URLs:
@@ -114,13 +115,14 @@ Ready-to-use URLs:
 - `http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_007`
 - `http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_010`
 
-Changing the learner parameter and reloading selects that exact profile. Omitting it
-defaults to `DEMO_USER_001`; an explicitly empty, malformed or unknown ID shows a safe
-error without requesting another learner. If `learner` occurs more than once, the
-first occurrence wins (the existing `URLSearchParams.get` behavior), including an
-invalid/empty first value. Selecting from the existing dropdown updates only `learner`,
-collapses duplicate learner parameters, and preserves the feature flag, other query
-parameters and the URL fragment.
+Changing the learner parameter and navigating or reloading selects that exact profile.
+A missing, empty, malformed or unknown ID shows a safe error without requesting another
+learner. If `learner` occurs more than once, the first occurrence wins (the existing
+`URLSearchParams.get` behavior), including an invalid/empty first value. The controller
+does not rewrite the URL, remove duplicate parameters or redirect. Retry reads the
+current learner parameter rather than restoring an earlier selection.
+
+See the [current eleven-block audit, design gaps and all ten URL-only testing links](docs/exl-academy-existing-block-audit.md).
 
 Do not combine demo flags: the existing `mockForYou=1` flow retains precedence. Without
 the new flag, or on a nonlocal hostname, normal My Hub behavior is unchanged.

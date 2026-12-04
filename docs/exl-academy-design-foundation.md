@@ -2,6 +2,11 @@
 
 **Phase:** 12. **Status:** design proposal, ready for review; not implemented.
 
+**Phase 22 update:** selector references below describe the historical Phase 12
+snapshot/proposal. The visible learner selector has been removed; current selection is
+URL-only. Use the [source-verified block audit](exl-academy-existing-block-audit.md)
+for the current inventory, source gaps and replacement design recommendations.
+
 This document defines an Enterprise + Premium Learning Experience for future My Hub blocks. It does not change the current page, EDS decorators, styles, authoring definitions, APIs, Gemini policy, catalog or synthetic fixtures. Phase 13 and subsequent implementation require explicit approval.
 
 **Terminology:** **Existing** means verified in the current repository. **Proposed** means a future design recommendation. **Data gate** means a feature must not appear until its required, validated source and rendering contract exist. Field names in specifications describe future content concepts, not additions to current API or JSON schemas.

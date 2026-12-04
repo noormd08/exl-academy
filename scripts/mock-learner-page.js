@@ -26,15 +26,6 @@ async function mount(main, dependencies) {
   const wrapper = element(doc, 'div', '', 'default-content-wrapper');
   const heading = element(doc, 'h1', 'Personalized Learning - Synthetic Demo');
   const intro = element(doc, 'p', 'Fictional profiles and simulated learning activity. This is not a signed-in learner experience.');
-  const label = element(doc, 'label', 'Synthetic learner');
-  const select = element(doc, 'select');
-  select.id = 'mock-learner-select';
-  label.htmlFor = select.id;
-  DEMO_LEARNERS.forEach(({ id, label: title }) => {
-    const option = element(doc, 'option', `${title} - ${id}`);
-    option.value = id;
-    select.append(option);
-  });
   const status = element(doc, 'p', 'Loading local EDS assets...');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
@@ -42,7 +33,7 @@ async function mount(main, dependencies) {
   retry.type = 'button';
   retry.hidden = true;
   const results = element(doc, 'div', '', 'mock-learner-page-results');
-  wrapper.append(heading, intro, label, select, status, retry);
+  wrapper.append(heading, intro, status, retry);
   controls.append(wrapper);
   main.replaceChildren(controls, results);
   main.dataset.mockLearnerState = 'loading';
@@ -76,9 +67,8 @@ async function mount(main, dependencies) {
     status.textContent = 'Planning your synthetic learner page...';
     try {
       if (!DEMO_LEARNERS.some(({ id }) => id === learnerId)) {
-        throw new MockLearnerPageError('Unknown synthetic demo learner. Select an available demo profile.');
+        throw new MockLearnerPageError('Unknown or missing synthetic demo learner. Provide a valid learner ID in the URL.');
       }
-      select.value = learnerId;
       if (!assets) assets = await prepareAssets();
       if (current !== generation) return;
       const response = validateMockLearnerPage(await requestPage(learnerId, { signal }));
@@ -106,16 +96,9 @@ async function mount(main, dependencies) {
     active = run(learnerId);
     return active;
   }
-  select.addEventListener('change', () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('learner', select.value);
-    window.history.replaceState(null, '', url.href);
-    load(select.value);
-  });
-  retry.addEventListener('click', () => load(select.value, true));
-  const initialId = new URLSearchParams(window.location.search).get('learner') ?? DEMO_LEARNERS[0].id;
-  select.value = initialId;
-  select.disabled = true;
+  const learnerIdFromUrl = () => new URLSearchParams(window.location.search).get('learner');
+  retry.addEventListener('click', () => load(learnerIdFromUrl(), true));
+  const initialId = learnerIdFromUrl();
   try {
     assets = await prepareAssets();
   } catch {
@@ -123,7 +106,6 @@ async function mount(main, dependencies) {
     console.warn('[mock-learner-page] Local EDS asset preparation unavailable.');
     fail('Unable to load local EDS assets. Reload the page or retry.');
   }
-  select.disabled = false;
   // Returning after asset preparation lets the global shell load while Gemini is pending.
   return { load, ready: assets ? load(initialId) : Promise.resolve() };
 }

@@ -3,6 +3,12 @@
 **Phase 20: validation-only. Final decision: CONDITIONALLY READY, pending remote-shell
 access and the user's review/acceptance.**
 
+**Phase 22 operating update:** the visible learner selector is removed. Supply an explicit
+valid `learner` URL parameter; missing IDs no longer default to Developer. Section 10's
+selector interaction results remain historical Phase 20 evidence, not current controls.
+The runbook below now uses URL-only navigation. See the
+[current block audit and testing procedure](exl-academy-existing-block-audit.md).
+
 **Shell recovery update - December 4, 2026:** the canonical development header/footer
 modules now return HTTP200 with cross-origin access allowed. A fresh native browser
 document rendered the actual header/navigation/footer on normal My Hub and alongside
@@ -349,8 +355,10 @@ Do not start a duplicate process or stop an unidentified listener.
 - [Cloud Engineer](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_009)
 - [New Joiner](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_010)
 
-Use the native selector/keyboard to switch. Expect the URL and selected profile to
-agree; wait for ready feedback. Valid Gemini plans may differ between calls.
+Manually enter a complete learner URL and navigate. Expect the URL and returned profile
+to agree; wait for ready feedback. Reload preserves that learner, and browser Back/Forward
+uses ordinary document history. There is no learner-switching UI or default learner.
+Valid Gemini plans may differ between calls.
 Do not add `mockForYou=1`, which takes precedence and opens a different demo.
 
 Spotlight/Recommendations are normally absent because sources are unavailable, not

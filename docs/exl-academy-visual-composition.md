@@ -3,6 +3,10 @@
 Phase 19 refines presentation only. The existing Gemini plan, response order, content
 selection, data availability, eight decorators and four-cell DOM contracts are unchanged.
 
+**Phase 22 update:** the visible learner selector is removed. Selection is URL-only;
+the heading, synthetic notice, status feedback and Retry remain. Historical switching
+evidence below predates that cleanup. See the [current audit](exl-academy-existing-block-audit.md).
+
 Visual source of truth:
 [the Phase 12 design foundation](exl-academy-design-foundation.md).
 Data/DOM authority:
@@ -26,7 +30,7 @@ font, image, layout engine or global shell override is introduced.
 
 ## 2. Page layout and ordering
 
-The page has its existing synthetic heading/disclaimer/selector/status controls,
+The page has its existing synthetic heading/disclaimer/status feedback and Retry,
 then a single ordered column of EDS sections. Every ready returned section receives
 one full-width row; internal card grids provide density.
 
@@ -129,7 +133,7 @@ remain unchanged.
 - All-omitted/empty content retains the existing truthful status.
 - Unavailable metrics/assessments retain their supplied distinction from numeric zero.
 - Safe errors use a restrained red surface and border with a reachable Retry action.
-- Selector/Retry controls have a minimum 44px target and visible separated focus ring.
+- Retry retains a minimum 44px target and visible separated focus ring.
 
 ## 8. Content, assets and interaction
 
