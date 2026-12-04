@@ -58,7 +58,15 @@
         "pl-todays-plan",
         "pl-cohort-readiness",
         "pl-my-priorities",
-        "pl-recommended"
+        "pl-recommended",
+        "learning-spotlight",
+        "learning-stats",
+        "continue-learning",
+        "recommended-learning",
+        "learning-path",
+        "skills-development",
+        "explore-categories",
+        "achievements"
       ]
     }
   ]

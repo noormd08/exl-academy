@@ -1,0 +1,48 @@
+.learning-path .learning-path-summary {
+  margin-bottom: 24px;
+  background: var(--exl-learning-color-accent-soft);
+  box-shadow: none;
+}
+
+.learning-path .learning-path-summary .learning-progress {
+  max-width: 48rem;
+}
+
+.learning-path .learning-path-steps {
+  display: grid;
+  gap: var(--exl-learning-grid-gap);
+  margin: 0 0 0 12px;
+  border-inline-start: 2px solid var(--exl-learning-color-border);
+  padding-inline-start: 24px;
+}
+
+.learning-path .learning-path-steps > li {
+  min-width: 0;
+  padding-inline-start: 4px;
+}
+
+.learning-path .learning-path-steps > li::marker {
+  color: var(--exl-learning-color-focus);
+  font-weight: 700;
+}
+
+.learning-path .learning-prerequisites {
+  width: 100%;
+  border-top: 1px solid var(--exl-learning-color-border);
+  padding-top: 12px;
+  font-size: 14px;
+}
+
+.learning-path .learning-prerequisites p,
+.learning-path .learning-prerequisites ul {
+  margin: 0;
+}
+
+.learning-path .learning-prerequisites ul {
+  padding-inline-start: 20px;
+}
+
+.learning-path [data-step-kind="milestone"] {
+  border-style: dashed;
+  box-shadow: none;
+}

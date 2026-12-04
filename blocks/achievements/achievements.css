@@ -1,0 +1,37 @@
+.achievements .learning-media {
+  aspect-ratio: 1;
+  width: 96px;
+  margin: 20px 20px 0;
+  border-radius: 8px;
+}
+
+.achievements .learning-media img {
+  object-fit: contain;
+}
+
+@media (width >= 600px) {
+  .achievements .learning-grid {
+    --exl-learning-columns: 2;
+  }
+}
+
+@media (width >= 900px) {
+  .achievements .learning-grid {
+    --exl-learning-columns: 3;
+  }
+}
+
+.achievements .learning-card {
+  border-inline-start: 3px solid var(--exl-learning-color-success);
+}
+
+.achievements .learning-related {
+  color: var(--exl-learning-color-secondary);
+  font-size: 14px;
+}
+
+.achievements .learning-notice {
+  width: 100%;
+  border-top: 1px solid var(--exl-learning-color-border);
+  padding-top: 12px;
+}

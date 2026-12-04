@@ -1,0 +1,385 @@
+.learning-block {
+  --exl-learning-color-text: var(--text-color, #131313);
+  --exl-learning-color-secondary: var(--dark-color, #505050);
+  --exl-learning-color-muted: #6b6b6b;
+  --exl-learning-color-brand: var(--link-color, #3b63fb);
+  --exl-learning-color-focus: var(--link-hover-color, #1d3ecf);
+  --exl-learning-color-accent-soft: #eef2ff;
+  --exl-learning-color-card: var(--background-color, white);
+  --exl-learning-color-light: var(--light-color, #f8f8f8);
+  --exl-learning-color-border: #dadada;
+  --exl-learning-color-success: #166534;
+  --exl-learning-color-success-soft: #ecfdf3;
+  --exl-learning-color-track: #e6e6e6;
+  --exl-learning-radius-card: 12px;
+  --exl-learning-radius-inner: 8px;
+  --exl-learning-shadow-card: 0 1px 2px rgb(0 0 0 / 6%);
+  --exl-learning-grid-gap: 16px;
+  --exl-learning-card-padding: 20px;
+
+  min-width: 0;
+  color: var(--exl-learning-color-text);
+  font-family: var(--body-font-family, arial, sans-serif);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.learning-block,
+.learning-block * {
+  box-sizing: border-box;
+}
+
+.learning-block[hidden],
+.learning-block [hidden] {
+  display: none !important;
+}
+
+.learning-block .learning-header {
+  height: auto;
+  margin-bottom: 20px;
+}
+
+.learning-block .learning-header h2 {
+  margin: 0 0 8px;
+  color: var(--exl-learning-color-text);
+  font-size: var(--exl-learning-type-section, 22px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.learning-block .learning-header > p,
+.learning-block .learning-description {
+  max-width: 76ch;
+  margin: 0;
+  color: var(--exl-learning-color-secondary);
+}
+
+.learning-block .learning-header p + p {
+  margin-top: 8px;
+}
+
+.learning-block .learning-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--exl-learning-columns, 1), minmax(0, 1fr));
+  gap: var(--exl-learning-grid-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learning-block .learning-grid > li {
+  min-width: 0;
+}
+
+.learning-block .learning-card {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--exl-learning-color-border);
+  border-radius: var(--exl-learning-radius-card);
+  background: var(--exl-learning-color-card);
+  box-shadow: var(--exl-learning-shadow-card);
+}
+
+.learning-block .learning-grid > li > .learning-card {
+  height: 100%;
+}
+
+.learning-block article.learning-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.learning-block .learning-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: var(--exl-learning-card-padding);
+}
+
+.learning-block .learning-card-title {
+  margin: 0;
+  color: var(--exl-learning-color-text);
+  font-size: var(--exl-learning-type-card, 18px);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.learning-block .learning-meta,
+.learning-block .learning-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learning-block .learning-meta,
+.learning-block .learning-meta-label,
+.learning-block .learning-notice,
+.learning-block .learning-date,
+.learning-block .learning-certificate,
+.learning-block .learning-unavailable {
+  margin: 0;
+  color: var(--exl-learning-color-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.learning-block .learning-meta > li + li {
+  border-inline-start: 1px solid var(--exl-learning-color-border);
+  padding-inline-start: 8px;
+}
+
+.learning-block .learning-chip {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--exl-learning-color-light);
+  color: var(--exl-learning-color-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.learning-block .learning-chip-started,
+.learning-block .learning-chip-goal,
+.learning-block .learning-chip-assessment {
+  background: var(--exl-learning-color-accent-soft);
+  color: var(--exl-learning-color-focus);
+}
+
+.learning-block .learning-chip-completed,
+.learning-block .learning-chip-course-completion {
+  background: var(--exl-learning-color-success-soft);
+  color: var(--exl-learning-color-success);
+}
+
+.learning-block .learning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.learning-block a.button {
+  min-height: 44px;
+  max-width: 100%;
+  overflow: visible;
+  font-size: 16px;
+  text-align: center;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.learning-block a:not(.button) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.learning-block a:focus-visible {
+  outline: 3px solid var(--exl-learning-color-focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px white;
+}
+
+.learning-block .learning-media {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 11px 11px 0 0;
+}
+
+.learning-block .learning-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.learning-block .learning-progress {
+  width: 100%;
+}
+
+.learning-block .learning-progress-value {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.learning-block progress {
+  --exl-learning-progress-value: var(--exl-learning-color-brand);
+
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--exl-learning-color-track);
+  color: var(--exl-learning-progress-value);
+  font-variant-numeric: tabular-nums;
+}
+
+.learning-block progress.learning-progress-completed {
+  --exl-learning-progress-value: var(--exl-learning-color-success);
+}
+
+.learning-block progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--exl-learning-color-track);
+}
+
+.learning-block progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--exl-learning-progress-value);
+}
+
+.learning-block progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--exl-learning-progress-value);
+}
+
+.learning-block .learning-error {
+  margin: 0;
+  border: 1px solid #b91c1c;
+  border-radius: 8px;
+  padding: 20px;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+@media (width >= 600px) {
+  .learning-block {
+    --exl-learning-grid-gap: 20px;
+  }
+
+  .learning-block .learning-header h2 {
+    font-size: 24px;
+  }
+
+  .learning-block .learning-card-title {
+    font-size: 20px;
+  }
+
+  .learning-block .learning-grid:not(:has(> :nth-child(3))) {
+    --exl-learning-columns: 2;
+  }
+}
+
+.learning-block .learning-grid:not(:has(> :nth-child(2))) {
+  --exl-learning-columns: 1;
+}
+
+@media (width >= 900px) {
+  .learning-block {
+    --exl-learning-grid-gap: 24px;
+    --exl-learning-card-padding: 24px;
+
+    font-size: 18px;
+  }
+
+  .learning-block .learning-header {
+    margin-bottom: 24px;
+  }
+
+  .learning-block .learning-header h2 {
+    font-size: 28px;
+  }
+}
+
+@media (forced-colors: active) {
+  .learning-block .learning-card {
+    border-color: canvastext;
+    background: canvas;
+    box-shadow: none;
+  }
+
+  .learning-block .learning-chip {
+    border: 1px solid canvastext;
+    background: canvas;
+    color: canvastext;
+  }
+
+  .learning-block a:focus-visible {
+    outline-color: highlight;
+    box-shadow: none;
+  }
+
+  .learning-block progress {
+    appearance: auto;
+    color: highlight;
+  }
+
+  .learning-block progress::-webkit-progress-bar {
+    background: canvas;
+  }
+
+  .learning-block progress::-webkit-progress-value {
+    background: highlight;
+  }
+
+  .learning-block progress::-moz-progress-bar {
+    background: highlight;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .learning-block .learning-card:has(a[href]) {
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .learning-block .learning-card:has(a[href]):hover {
+    border-color: var(--exl-learning-color-brand);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 8%);
+  }
+}
+
+@media (width < 600px) {
+  .learning-block .learning-actions > a {
+    flex: 1 1 100%;
+  }
+}
+
+main > .learning-block-demo > div {
+  box-sizing: border-box;
+  max-width: 1264px;
+  padding-inline: 16px;
+}
+
+main > .learning-block-demo > .default-content-wrapper {
+  font-size: 16px;
+}
+
+main > .learning-block-demo h1 {
+  font-size: 32px;
+  font-weight: 700;
+}
+
+@media (width >= 600px) {
+  main > .learning-block-demo > div {
+    padding-inline: 24px;
+  }
+
+  main > .learning-block-demo h1 {
+    font-size: 36px;
+  }
+}
+
+@media (width >= 900px) {
+  main > .learning-block-demo > div {
+    padding-inline: 32px;
+  }
+
+  main > .learning-block-demo h1 {
+    font-size: 44px;
+  }
+}

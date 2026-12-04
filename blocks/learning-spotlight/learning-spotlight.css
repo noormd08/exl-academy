@@ -1,0 +1,43 @@
+.learning-spotlight .learning-feature {
+  gap: var(--exl-learning-grid-gap);
+  padding: var(--exl-learning-card-padding);
+  background: var(--exl-learning-color-accent-soft);
+  box-shadow: none;
+}
+
+.learning-spotlight .learning-card-body {
+  padding: 0;
+}
+
+.learning-spotlight .learning-card-title {
+  max-width: 36ch;
+  font-size: 24px;
+}
+
+.learning-spotlight .learning-media {
+  aspect-ratio: 16 / 9;
+  align-self: center;
+  border-radius: 8px;
+}
+
+@media (width >= 600px) {
+  .learning-spotlight .learning-card-title {
+    font-size: 28px;
+  }
+}
+
+@media (width >= 900px) {
+  .learning-spotlight .learning-feature {
+    padding: 32px;
+  }
+
+  .learning-spotlight .learning-feature.learning-has-media {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+  }
+
+  .learning-spotlight .learning-card-title {
+    font-size: 32px;
+  }
+}

@@ -1,0 +1,63 @@
+.learning-stats .learning-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--exl-learning-card-padding);
+}
+
+.learning-stats .learning-stat-label,
+.learning-stats .learning-stat-supporting {
+  margin: 0;
+  color: var(--exl-learning-color-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.learning-stats .learning-stat-label {
+  min-height: 3em;
+}
+
+.learning-stats .learning-stat-supporting {
+  margin-top: auto;
+}
+
+.learning-stats .learning-stat-value {
+  margin: 0;
+  font-family: var(--heading-font-family, arial, sans-serif);
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.learning-stats .learning-stat-value.learning-unavailable {
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+@media (width >= 360px) {
+  .learning-stats .learning-grid {
+    --exl-learning-columns: 2;
+  }
+
+  .learning-stats .learning-stat {
+    padding: 16px;
+  }
+}
+
+@media (width >= 600px) {
+  .learning-stats .learning-stat {
+    padding: var(--exl-learning-card-padding);
+  }
+}
+
+@media (width >= 900px) {
+  .learning-stats .learning-grid {
+    --exl-learning-columns: 4;
+  }
+
+  .learning-stats .learning-stat-value {
+    font-size: 32px;
+  }
+}

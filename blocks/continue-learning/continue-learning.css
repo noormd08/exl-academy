@@ -1,0 +1,20 @@
+.continue-learning .learning-card-body > .learning-chip-started {
+  margin-top: auto;
+}
+
+.continue-learning .learning-progress {
+  border-top: 1px solid var(--exl-learning-color-border);
+  padding-top: 12px;
+}
+
+@media (width >= 600px) {
+  .continue-learning .learning-grid {
+    --exl-learning-columns: 2;
+  }
+}
+
+@media (width >= 900px) {
+  .continue-learning .learning-grid {
+    --exl-learning-columns: 3;
+  }
+}

@@ -10,8 +10,6 @@ class Element {
     this.tagName = tag.toUpperCase();
     this.nodeType = 1;
     this.children = [];
-    this.listeners = {};
-    this.value = '';
     this.textContent = '';
     this.attributes = [];
     if (tag === 'template') this.content = { childNodes: [] };
@@ -23,9 +21,9 @@ class Element {
       const card = new Element('article');
       const title = new Element('h4');
       title.append({ nodeType: 3, textContent: 'AEM' });
-      const progress = new Element('p');
-      progress.append({ nodeType: 3, textContent: 'In progress: 40% complete' });
-      card.append(title, progress);
+      const description = new Element('p');
+      description.append({ nodeType: 3, textContent: 'Learning content' });
+      card.append(title, description);
       section.append(card);
       this.content.childNodes = [section];
       return;
@@ -42,7 +40,6 @@ class Element {
 
   append(...children) {
     this.children.push(...children);
-    if (this.tag === 'select' && !this.value && children[0]) this.value = children[0].value;
   }
 
   replaceChildren(...children) {
@@ -60,16 +57,14 @@ class Element {
   getAttribute(name) {
     return this.attributes.find((attribute) => attribute.name === name)?.value;
   }
-
-  addEventListener(name, callback) {
-    this.listeners[name] = callback;
-  }
 }
 
-test('mock page renders section events and regenerates on query', async () => {
+test('mock page renders persona sections without search controls', async () => {
   const originalDocument = globalThis.document;
   const originalFetch = globalThis.fetch;
+  const originalWindow = globalThis.window;
   const calls = [];
+  globalThis.window = { location: { search: '?mockForYou=1' }, addEventListener() {} };
   globalThis.document = {
     createElement: (tag) => new Element(tag),
     createDocumentFragment: () => new Element('fragment'),
@@ -89,7 +84,7 @@ test('mock page renders section events and regenerates on query', async () => {
         },
         { type: 'done' },
       ]
-      : { personas: [{ id: 'new-learner', label: 'New learner' }] };
+      : { personas: [{ id: 'developer', label: 'Developer' }] };
     return { ok: true, json: async () => data };
   };
   try {
@@ -97,28 +92,81 @@ test('mock page renders section events and regenerates on query', async () => {
     initMockForYou(main);
     await new Promise((resolve) => { setTimeout(resolve, 0); });
     const section = main.children[0];
-    const form = section.children[2];
-    const query = form.children[1].children[0];
     const result = section.children[4];
     assert.equal(calls.length, 2);
-    assert.equal(JSON.parse(calls[1].options.body).personaId, 'new-learner');
+    assert.equal(JSON.parse(calls[1].options.body).personaId, 'developer');
+    assert.equal(JSON.parse(calls[1].options.body).query, '');
+    assert.equal(section.children[2].textContent, 'Demo learner: Developer');
+    assert.equal(section.children.some((child) => child.tag === 'form'), false);
     assert.equal(result.children[0].children[0].children[0].textContent, '<script>For you</script>');
     const card = result.children[0].children[1].children[0];
     assert.equal(card.children[0].children[0].textContent, 'AEM');
-    assert.equal(card.children[1].children[0].textContent, 'In progress: 40% complete');
-    query.value = 'AEM';
-    form.listeners.submit({ preventDefault() {} });
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
-    assert.equal(JSON.parse(calls[2].options.body).query, 'AEM');
+    assert.equal(card.children[1].children[0].textContent, 'Learning content');
   } finally {
     globalThis.document = originalDocument;
     globalThis.fetch = originalFetch;
+    globalThis.window = originalWindow;
+  }
+});
+
+test('URL persona controls generation and invalid values do not fall back', async () => {
+  const originalDocument = globalThis.document;
+  const originalFetch = globalThis.fetch;
+  const originalWindow = globalThis.window;
+  const listeners = {};
+  const calls = [];
+  globalThis.window = {
+    location: { search: '?mockForYou=1&persona=business' },
+    addEventListener: (name, callback) => { listeners[name] = callback; },
+  };
+  globalThis.document = {
+    createElement: (tag) => new Element(tag),
+    createDocumentFragment: () => new Element('fragment'),
+    createTextNode: (text) => ({ nodeType: 3, textContent: text }),
+  };
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    const data = options.method === 'POST'
+      ? [{ type: 'section', index: 0, html: '<h2>For you</h2>' }]
+      : {
+        personas: [
+          { id: 'developer', label: 'Developer' },
+          { id: 'business', label: 'Business' },
+        ],
+      };
+    return { ok: true, json: async () => data };
+  };
+  try {
+    const main = new Element('main');
+    initMockForYou(main);
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    const section = main.children[0];
+    assert.equal(JSON.parse(calls[1].options.body).personaId, 'business');
+    assert.equal(section.children[2].textContent, 'Demo learner: Business');
+
+    globalThis.window.location.search = '?mockForYou=1&persona=invalid';
+    listeners.popstate();
+    assert.equal(calls.length, 2);
+    assert.match(section.children[3].textContent, /Unknown demo persona/);
+    assert.equal(section.children[4].children.length, 0);
+
+    globalThis.window.location.search = '?mockForYou=1&persona=developer';
+    listeners.popstate();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    assert.equal(JSON.parse(calls[2].options.body).personaId, 'developer');
+    assert.equal(section.children[2].textContent, 'Demo learner: Developer');
+  } finally {
+    globalThis.document = originalDocument;
+    globalThis.fetch = originalFetch;
+    globalThis.window = originalWindow;
   }
 });
 
 test('mock page rejects an unsupported HTML section', async () => {
   const originalDocument = globalThis.document;
   const originalFetch = globalThis.fetch;
+  const originalWindow = globalThis.window;
+  globalThis.window = { location: { search: '?mockForYou=1' }, addEventListener() {} };
   globalThis.document = {
     createElement: (tag) => new Element(tag),
     createDocumentFragment: () => new Element('fragment'),
@@ -130,7 +178,7 @@ test('mock page rejects an unsupported HTML section', async () => {
       ? [{
         type: 'section', index: 0, html: '<script></script>',
       }]
-      : { personas: [{ id: 'new-learner', label: 'New learner' }] }),
+      : { personas: [{ id: 'developer', label: 'Developer' }] }),
   });
   try {
     const main = new Element('main');
@@ -141,5 +189,6 @@ test('mock page rejects an unsupported HTML section', async () => {
   } finally {
     globalThis.document = originalDocument;
     globalThis.fetch = originalFetch;
+    globalThis.window = originalWindow;
   }
 });

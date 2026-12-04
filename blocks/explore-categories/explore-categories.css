@@ -1,0 +1,45 @@
+.explore-categories .learning-card {
+  border-top: 3px solid var(--exl-learning-color-border);
+  box-shadow: none;
+}
+
+.explore-categories .learning-category-count {
+  margin: 0;
+  color: var(--exl-learning-color-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.explore-categories .learning-media {
+  aspect-ratio: 1;
+  width: 64px;
+  margin: 20px 20px 0;
+  border-radius: 8px;
+}
+
+.explore-categories .learning-media img {
+  object-fit: contain;
+}
+
+@media (width >= 360px) {
+  .explore-categories .learning-grid {
+    --exl-learning-columns: 2;
+  }
+
+  .explore-categories .learning-card-body {
+    padding: 16px;
+  }
+}
+
+@media (width >= 600px) {
+  .explore-categories .learning-card-body {
+    padding: var(--exl-learning-card-padding);
+  }
+}
+
+@media (width >= 900px) {
+  .explore-categories .learning-grid {
+    --exl-learning-columns: 4;
+  }
+}

@@ -10,40 +10,9 @@ import {
   loadSections,
   loadCSS,
 } from './aem.js';
+import prepareAuthoredLearningBlocks from './learning-blocks.js';
 
-/**
- * Moves all the attributes from a given elmenet to another given element.
- * @param {Element} from the element to copy attributes from
- * @param {Element} to the element to copy attributes to
- */
-export function moveAttributes(from, to, attributes) {
-  if (!attributes) {
-    // eslint-disable-next-line no-param-reassign
-    attributes = [...from.attributes].map(({ nodeName }) => nodeName);
-  }
-  attributes.forEach((attr) => {
-    const value = from.getAttribute(attr);
-    if (value) {
-      to?.setAttribute(attr, value);
-      from.removeAttribute(attr);
-    }
-  });
-}
-
-/**
- * Move instrumentation attributes from a given element to another given element.
- * @param {Element} from the element to copy attributes from
- * @param {Element} to the element to copy attributes to
- */
-export function moveInstrumentation(from, to) {
-  moveAttributes(
-    from,
-    to,
-    [...from.attributes]
-      .map(({ nodeName }) => nodeName)
-      .filter((attr) => attr.startsWith('data-aue-') || attr.startsWith('data-richtext-')),
-  );
-}
+export { moveAttributes, moveInstrumentation } from './instrumentation.js';
 
 /**
  * load fonts.css and set a session storage flag
@@ -136,6 +105,7 @@ async function loadEager(doc) {
   if (main) {
     decorateMain(main);
     document.body.classList.add('appear');
+    await prepareAuthoredLearningBlocks(main, { decorateMain });
     // Premium Learning My Hub: apply the compose-plan layout decisions (order/visibility)
     // to the blocks BEFORE they decorate, so each block can read its decision from
     // window.__plHub.decisions during loadSection below. The controller never renders
@@ -143,10 +113,14 @@ async function loadEager(doc) {
     if (main.querySelector('.pl-hub')) {
       const local = ['localhost', '127.0.0.1'].includes(window.location.hostname);
       const mockForYou = new URLSearchParams(window.location.search).get('mockForYou') === '1';
+      const mockLearnerPage = new URLSearchParams(window.location.search).get('mockLearnerPage') === '1';
       if (local && mockForYou) {
         const { default: initMockForYou } = await import('./mock-for-you.js');
         initMockForYou(main);
         loadCSS(`${window.hlx.codeBasePath}/styles/mock-for-you.css`);
+      } else if (local && mockLearnerPage) {
+        const { default: initMockLearnerPage } = await import('./mock-learner-page.js');
+        await initMockLearnerPage(main, { decorateMain });
       } else {
         const { default: initPlHub } = await import('./pl-layout.js');
         await initPlHub(main);

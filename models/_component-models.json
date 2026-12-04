@@ -18,6 +18,9 @@
     "...": "./_section.json#/models"
   },
   {
+    "...": "./_learning-intro.json#/models"
+  },
+  {
     "...": "../blocks/*/_*.json#/models"
   }
 ]

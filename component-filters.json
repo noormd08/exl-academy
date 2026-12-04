@@ -19,7 +19,21 @@
       "pl-todays-plan",
       "pl-cohort-readiness",
       "pl-my-priorities",
-      "pl-recommended"
+      "pl-recommended",
+      "learning-spotlight",
+      "learning-stats",
+      "continue-learning",
+      "recommended-learning",
+      "learning-path",
+      "skills-development",
+      "explore-categories",
+      "achievements"
+    ]
+  },
+  {
+    "id": "achievements",
+    "components": [
+      "achievements-item"
     ]
   },
   {
@@ -41,6 +55,48 @@
       "image",
       "button",
       "title"
+    ]
+  },
+  {
+    "id": "continue-learning",
+    "components": [
+      "continue-learning-item"
+    ]
+  },
+  {
+    "id": "explore-categories",
+    "components": [
+      "explore-categories-item"
+    ]
+  },
+  {
+    "id": "learning-path",
+    "components": [
+      "learning-path-item"
+    ]
+  },
+  {
+    "id": "learning-spotlight",
+    "components": [
+      "learning-spotlight-item"
+    ]
+  },
+  {
+    "id": "learning-stats",
+    "components": [
+      "learning-stats-item"
+    ]
+  },
+  {
+    "id": "recommended-learning",
+    "components": [
+      "recommended-learning-item"
+    ]
+  },
+  {
+    "id": "skills-development",
+    "components": [
+      "skills-development-item"
     ]
   }
 ]

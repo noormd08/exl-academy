@@ -1,0 +1,114 @@
+{
+  "definitions": [
+    {
+      "title": "Achievements",
+      "id": "achievements",
+      "plugins": {
+        "xwalk": {
+          "page": {
+            "resourceType": "core/franklin/components/block/v1/block",
+            "template": {
+              "name": "Achievements",
+              "model": "learning-intro",
+              "filter": "achievements",
+              "intro_headingType": "h2"
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "Explicit synthetic award",
+      "id": "achievements-item",
+      "plugins": {
+        "xwalk": {
+          "page": {
+            "resourceType": "core/franklin/components/block/v1/block/item",
+            "template": {
+              "name": "Explicit synthetic award",
+              "model": "achievements-item",
+              "content_titleType": "h3"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "achievements-item",
+      "fields": [
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "content_title",
+          "label": "Explicit award title (required)",
+          "required": true,
+          "value": ""
+        },
+        {
+          "component": "select",
+          "name": "content_titleType",
+          "label": "Item heading level",
+          "value": "h3",
+          "options": [
+            {
+              "name": "Item heading (H3)",
+              "value": "h3"
+            }
+          ]
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "content_description",
+          "label": "Award description (optional)",
+          "value": ""
+        },
+        {
+          "component": "richtext",
+          "valueType": "string",
+          "name": "facts",
+          "label": "Explicit named facts (see DOM contract)",
+          "required": true,
+          "value": "",
+          "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Award type; Learning object ID; Related learning; State; Awarded at; Certificate status; Certificate ID; Source. Supply only source values; missing optional facts stay unavailable."
+        },
+        {
+          "component": "reference",
+          "valueType": "string",
+          "name": "image",
+          "label": "Approved supplied badge image (optional, no generated artwork)",
+          "multi": false
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "imageAlt",
+          "label": "Image alternative (empty only if decorative)",
+          "value": ""
+        },
+        {
+          "component": "aem-content",
+          "name": "actions_action",
+          "label": "Related-learning destination (optional, not a certificate download)"
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "actions_actionText",
+          "label": "Related-learning label (required with destination)",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "filters": [
+    {
+      "id": "achievements",
+      "components": [
+        "achievements-item"
+      ]
+    }
+  ]
+}

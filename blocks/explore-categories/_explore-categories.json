@@ -1,0 +1,143 @@
+{
+  "definitions": [
+    {
+      "title": "Explore Categories",
+      "id": "explore-categories",
+      "plugins": {
+        "xwalk": {
+          "page": {
+            "resourceType": "core/franklin/components/block/v1/block",
+            "template": {
+              "name": "Explore Categories",
+              "model": "learning-intro",
+              "filter": "explore-categories",
+              "intro_headingType": "h2"
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "Approved category",
+      "id": "explore-categories-item",
+      "plugins": {
+        "xwalk": {
+          "page": {
+            "resourceType": "core/franklin/components/block/v1/block/item",
+            "template": {
+              "name": "Approved category",
+              "model": "explore-categories-item",
+              "content_titleType": "h3"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "models": [
+    {
+      "id": "explore-categories-item",
+      "fields": [
+        {
+          "component": "select",
+          "name": "content_title",
+          "label": "Approved category (required)",
+          "required": true,
+          "value": "",
+          "options": [
+            {
+              "name": "Technology",
+              "value": "Technology"
+            },
+            {
+              "name": "Business",
+              "value": "Business"
+            },
+            {
+              "name": "Leadership",
+              "value": "Leadership"
+            },
+            {
+              "name": "Data & AI",
+              "value": "Data & AI"
+            },
+            {
+              "name": "Design & UX",
+              "value": "Design & UX"
+            },
+            {
+              "name": "Marketing",
+              "value": "Marketing"
+            },
+            {
+              "name": "Project Management",
+              "value": "Project Management"
+            }
+          ]
+        },
+        {
+          "component": "select",
+          "name": "content_titleType",
+          "label": "Item heading level",
+          "value": "h3",
+          "options": [
+            {
+              "name": "Item heading (H3)",
+              "value": "h3"
+            }
+          ]
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "content_description",
+          "label": "Approved category description (optional)",
+          "value": ""
+        },
+        {
+          "component": "richtext",
+          "valueType": "string",
+          "name": "facts",
+          "label": "Explicit named facts (see DOM contract)",
+          "required": false,
+          "value": "",
+          "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Course count; Subcategories. Supply only source values; missing optional facts stay unavailable."
+        },
+        {
+          "component": "reference",
+          "valueType": "string",
+          "name": "image",
+          "label": "Approved category image or icon (optional)",
+          "multi": false
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "imageAlt",
+          "label": "Image alternative (empty only if decorative)",
+          "value": ""
+        },
+        {
+          "component": "aem-content",
+          "name": "actions_action",
+          "label": "Approved internal explore destination (optional)"
+        },
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "actions_actionText",
+          "label": "Explore label (required with destination)",
+          "value": ""
+        }
+      ]
+    }
+  ],
+  "filters": [
+    {
+      "id": "explore-categories",
+      "components": [
+        "explore-categories-item"
+      ]
+    }
+  ]
+}

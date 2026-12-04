@@ -4,37 +4,6 @@
   padding: 32px 20px 64px;
 }
 
-.mock-for-you .mock-for-you-form {
-  display: grid;
-  gap: 16px;
-  padding: 20px;
-  background: #f3f5f8;
-  border-radius: 12px;
-}
-
-.mock-for-you .mock-for-you-form label {
-  display: grid;
-  gap: 6px;
-  font-weight: 600;
-}
-
-.mock-for-you .mock-for-you-form input,
-.mock-for-you .mock-for-you-form select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px;
-  border: 1px solid #737b89;
-  border-radius: 4px;
-  background: white;
-  color: #1b2533;
-  font: inherit;
-}
-
-.mock-for-you .mock-for-you-form button {
-  align-self: end;
-}
-
 .mock-for-you .mock-for-you-status {
   min-height: 1.5em;
 }
@@ -73,10 +42,6 @@
 }
 
 @media (width >= 900px) {
-  .mock-for-you .mock-for-you-form {
-    grid-template-columns: 1fr 2fr auto;
-  }
-
   .mock-for-you .mock-for-you-courses {
     grid-template-columns: repeat(3, 1fr);
   }

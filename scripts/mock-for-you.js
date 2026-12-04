@@ -61,59 +61,52 @@ function renderPage(target, events) {
 export default function initMockForYou(main) {
   const section = element('div', '', 'section mock-for-you');
   const heading = element('h1', 'For You');
-  const intro = element('p', 'Local demo using synthetic learner data. Do not enter sensitive information.');
-  const form = element('form', '', 'mock-for-you-form');
-  const personaLabel = element('label', 'Demo learner');
-  const persona = element('select');
-  persona.required = true;
-  personaLabel.append(persona);
-  const queryLabel = element('label', 'What would you like to learn?');
-  const query = element('input');
-  query.type = 'search';
-  query.maxLength = 500;
-  query.placeholder = 'e.g. Explore AEM components';
-  queryLabel.append(query);
-  const button = element('button', 'Update recommendations');
-  button.type = 'submit';
-  form.append(personaLabel, queryLabel, button);
+  const intro = element('p', 'Local demo using a saved catalog and simulated interests. No learner progress is shown.');
+  const personaInfo = element('p', '', 'mock-for-you-persona');
   const status = element('p', 'Loading demo personas…', 'mock-for-you-status');
   status.setAttribute('role', 'status');
   const results = element('div', '', 'mock-for-you-results');
-  section.append(heading, intro, form, status, results);
+  section.append(heading, intro, personaInfo, status, results);
   main.replaceChildren(section);
 
   let generation = 0;
+  let personas = [];
   async function update() {
     generation += 1;
     const current = generation;
-    status.textContent = 'Generating your page…';
     results.replaceChildren();
+    const personaId = new URLSearchParams(window.location.search).get('persona') ?? personas[0]?.id;
+    const persona = personas.find(({ id }) => id === personaId);
+    if (!persona) {
+      personaInfo.textContent = '';
+      status.textContent = 'Unknown demo persona in the URL.';
+      return;
+    }
+    personaInfo.textContent = `Demo learner: ${persona.label}`;
+    status.textContent = 'Generating your page…';
     try {
       const response = await request(API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ personaId: persona.value, query: query.value }),
+        body: JSON.stringify({ personaId, query: '' }),
       });
       if (current !== generation) return;
       renderPage(results, response);
-      status.textContent = 'Synthetic demo recommendations';
+      status.textContent = 'Local catalog matches';
     } catch (error) {
       if (current === generation) status.textContent = error.message || 'Unable to load recommendations.';
     }
   }
 
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    update();
+  window.addEventListener('popstate', () => {
+    if (personas.length) update();
   });
-  persona.addEventListener('change', update);
-  request(API).then(({ personas }) => {
-    personas.forEach(({ id, label }) => {
-      const option = element('option', label);
-      option.value = id;
-      persona.append(option);
-    });
-    if (!personas.length) throw new Error('No demo personas are available.');
+  request(API).then((data) => {
+    if (!Array.isArray(data.personas) || !data.personas.length
+      || data.personas.some(({ id, label }) => typeof id !== 'string' || typeof label !== 'string')) {
+      throw new Error('No demo personas are available.');
+    }
+    personas = data.personas;
     update();
   }).catch((error) => {
     status.textContent = error.message || 'Could not load demo personas.';

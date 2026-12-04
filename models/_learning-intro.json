@@ -1,0 +1,37 @@
+{
+  "models": [
+    {
+      "id": "learning-intro",
+      "fields": [
+        {
+          "component": "text",
+          "valueType": "string",
+          "name": "intro_heading",
+          "label": "Section heading (required)",
+          "required": true,
+          "value": ""
+        },
+        {
+          "component": "select",
+          "valueType": "string",
+          "name": "intro_headingType",
+          "label": "Section heading level",
+          "value": "h2",
+          "options": [
+            {
+              "name": "Section heading (H2)",
+              "value": "h2"
+            }
+          ]
+        },
+        {
+          "component": "richtext",
+          "valueType": "string",
+          "name": "intro_description",
+          "label": "Supporting text (optional)",
+          "value": ""
+        }
+      ]
+    }
+  ]
+}

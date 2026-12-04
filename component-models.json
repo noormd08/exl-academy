@@ -146,6 +146,106 @@
     ]
   },
   {
+    "id": "learning-intro",
+    "fields": [
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "intro_heading",
+        "label": "Section heading (required)",
+        "required": true,
+        "value": ""
+      },
+      {
+        "component": "select",
+        "valueType": "string",
+        "name": "intro_headingType",
+        "label": "Section heading level",
+        "value": "h2",
+        "options": [
+          {
+            "name": "Section heading (H2)",
+            "value": "h2"
+          }
+        ]
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "intro_description",
+        "label": "Supporting text (optional)",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "achievements-item",
+    "fields": [
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_title",
+        "label": "Explicit award title (required)",
+        "required": true,
+        "value": ""
+      },
+      {
+        "component": "select",
+        "name": "content_titleType",
+        "label": "Item heading level",
+        "value": "h3",
+        "options": [
+          {
+            "name": "Item heading (H3)",
+            "value": "h3"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_description",
+        "label": "Award description (optional)",
+        "value": ""
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "facts",
+        "label": "Explicit named facts (see DOM contract)",
+        "required": true,
+        "value": "",
+        "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Award type; Learning object ID; Related learning; State; Awarded at; Certificate status; Certificate ID; Source. Supply only source values; missing optional facts stay unavailable."
+      },
+      {
+        "component": "reference",
+        "valueType": "string",
+        "name": "image",
+        "label": "Approved supplied badge image (optional, no generated artwork)",
+        "multi": false
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "imageAlt",
+        "label": "Image alternative (empty only if decorative)",
+        "value": ""
+      },
+      {
+        "component": "aem-content",
+        "name": "actions_action",
+        "label": "Related-learning destination (optional, not a certificate download)"
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "actions_actionText",
+        "label": "Related-learning label (required with destination)",
+        "value": ""
+      }
+    ]
+  },
+  {
     "id": "card",
     "fields": [
       {
@@ -184,6 +284,169 @@
     ]
   },
   {
+    "id": "continue-learning-item",
+    "fields": [
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_title",
+        "label": "Course title (required)",
+        "required": true,
+        "value": ""
+      },
+      {
+        "component": "select",
+        "name": "content_titleType",
+        "label": "Item heading level",
+        "value": "h3",
+        "options": [
+          {
+            "name": "Item heading (H3)",
+            "value": "h3"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_description",
+        "label": "Description (optional)",
+        "value": ""
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "facts",
+        "label": "Explicit named facts (see DOM contract)",
+        "required": true,
+        "value": "",
+        "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Learning object ID; Category; Difficulty; Duration (minutes); Learning format; State; Progress (%). Supply only source values; missing optional facts stay unavailable."
+      },
+      {
+        "component": "reference",
+        "valueType": "string",
+        "name": "image",
+        "label": "Approved thumbnail (optional)",
+        "multi": false
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "imageAlt",
+        "label": "Image alternative (empty only if decorative)",
+        "value": ""
+      },
+      {
+        "component": "aem-content",
+        "name": "actions_action",
+        "label": "Approved internal resume destination (optional)"
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "actions_actionText",
+        "label": "Resume label (required with destination)",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "explore-categories-item",
+    "fields": [
+      {
+        "component": "select",
+        "name": "content_title",
+        "label": "Approved category (required)",
+        "required": true,
+        "value": "",
+        "options": [
+          {
+            "name": "Technology",
+            "value": "Technology"
+          },
+          {
+            "name": "Business",
+            "value": "Business"
+          },
+          {
+            "name": "Leadership",
+            "value": "Leadership"
+          },
+          {
+            "name": "Data & AI",
+            "value": "Data & AI"
+          },
+          {
+            "name": "Design & UX",
+            "value": "Design & UX"
+          },
+          {
+            "name": "Marketing",
+            "value": "Marketing"
+          },
+          {
+            "name": "Project Management",
+            "value": "Project Management"
+          }
+        ]
+      },
+      {
+        "component": "select",
+        "name": "content_titleType",
+        "label": "Item heading level",
+        "value": "h3",
+        "options": [
+          {
+            "name": "Item heading (H3)",
+            "value": "h3"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_description",
+        "label": "Approved category description (optional)",
+        "value": ""
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "facts",
+        "label": "Explicit named facts (see DOM contract)",
+        "required": false,
+        "value": "",
+        "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Course count; Subcategories. Supply only source values; missing optional facts stay unavailable."
+      },
+      {
+        "component": "reference",
+        "valueType": "string",
+        "name": "image",
+        "label": "Approved category image or icon (optional)",
+        "multi": false
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "imageAlt",
+        "label": "Image alternative (empty only if decorative)",
+        "value": ""
+      },
+      {
+        "component": "aem-content",
+        "name": "actions_action",
+        "label": "Approved internal explore destination (optional)"
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "actions_actionText",
+        "label": "Explore label (required with destination)",
+        "value": ""
+      }
+    ]
+  },
+  {
     "id": "fragment",
     "fields": [
       {
@@ -216,6 +479,336 @@
         "value": "",
         "label": "Text",
         "valueType": "string"
+      }
+    ]
+  },
+  {
+    "id": "learning-path-item",
+    "fields": [
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_title",
+        "label": "Program or step title (required)",
+        "required": true,
+        "value": ""
+      },
+      {
+        "component": "select",
+        "name": "content_titleType",
+        "label": "Item heading level",
+        "value": "h3",
+        "options": [
+          {
+            "name": "Item heading (H3)",
+            "value": "h3"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_description",
+        "label": "Description (optional)",
+        "value": ""
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "facts",
+        "label": "Explicit named facts (see DOM contract)",
+        "required": true,
+        "value": "",
+        "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Kind; Learning object ID; State; Progress (%); Access. Supply only source values; missing optional facts stay unavailable."
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "prerequisites",
+        "label": "Explicit prerequisites (optional)",
+        "value": ""
+      },
+      {
+        "component": "aem-content",
+        "name": "actions_action",
+        "label": "Approved internal step destination (optional)"
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "actions_actionText",
+        "label": "Action label (required with destination)",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "learning-spotlight-item",
+    "fields": [
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_title",
+        "label": "Featured title (required)",
+        "required": true,
+        "value": ""
+      },
+      {
+        "component": "select",
+        "name": "content_titleType",
+        "label": "Item heading level",
+        "value": "h3",
+        "options": [
+          {
+            "name": "Item heading (H3)",
+            "value": "h3"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_description",
+        "label": "Description (optional)",
+        "value": ""
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "facts",
+        "label": "Explicit named facts (see DOM contract)",
+        "required": true,
+        "value": "",
+        "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Kind; Learning object ID; Category; Difficulty; Duration (minutes). Supply only source values; missing optional facts stay unavailable."
+      },
+      {
+        "component": "reference",
+        "valueType": "string",
+        "name": "image",
+        "label": "Approved image (optional)",
+        "multi": false
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "imageAlt",
+        "label": "Image alternative (empty only if decorative)",
+        "value": ""
+      },
+      {
+        "component": "aem-content",
+        "name": "actions_action",
+        "label": "Primary internal destination (optional)"
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "actions_actionText",
+        "label": "Primary action label (required with destination)",
+        "value": ""
+      },
+      {
+        "component": "aem-content",
+        "name": "actions_secondaryAction",
+        "label": "Secondary internal destination (optional)"
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "actions_secondaryActionText",
+        "label": "Secondary action label (required with destination)",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "learning-stats-item",
+    "fields": [
+      {
+        "component": "select",
+        "name": "metric",
+        "label": "Metric identity (required)",
+        "required": true,
+        "value": "",
+        "options": [
+          {
+            "name": "Enrolled courses (not started)",
+            "value": "enrolled-courses"
+          },
+          {
+            "name": "Started courses",
+            "value": "started-courses"
+          },
+          {
+            "name": "Completed courses",
+            "value": "completed-courses"
+          },
+          {
+            "name": "Active learning programs",
+            "value": "active-programs"
+          },
+          {
+            "name": "Completed learning programs",
+            "value": "completed-programs"
+          },
+          {
+            "name": "Recorded learning hours",
+            "value": "recorded-learning-hours"
+          },
+          {
+            "name": "Assessed skills",
+            "value": "assessed-skills"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "label",
+        "label": "Precise metric label (required)",
+        "required": true,
+        "value": ""
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "value",
+        "label": "Supplied numeric value (blank means unavailable, not zero)",
+        "value": ""
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "supporting",
+        "label": "Supporting text (optional)",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "recommended-learning-item",
+    "fields": [
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_title",
+        "label": "Learning title (required)",
+        "required": true,
+        "value": ""
+      },
+      {
+        "component": "select",
+        "name": "content_titleType",
+        "label": "Item heading level",
+        "value": "h3",
+        "options": [
+          {
+            "name": "Item heading (H3)",
+            "value": "h3"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_description",
+        "label": "Description (optional)",
+        "value": ""
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "facts",
+        "label": "Explicit named facts (see DOM contract)",
+        "required": true,
+        "value": "",
+        "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Kind; Learning object ID; Category; Difficulty; Duration (minutes); Skills covered; Learning format; Recommendation context. Supply only source values; missing optional facts stay unavailable."
+      },
+      {
+        "component": "reference",
+        "valueType": "string",
+        "name": "image",
+        "label": "Approved image (optional)",
+        "multi": false
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "imageAlt",
+        "label": "Image alternative (empty only if decorative)",
+        "value": ""
+      },
+      {
+        "component": "aem-content",
+        "name": "actions_action",
+        "label": "Approved internal details destination (optional)"
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "actions_actionText",
+        "label": "Details label (required with destination)",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "skills-development-item",
+    "fields": [
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_title",
+        "label": "Skill name (required)",
+        "required": true,
+        "value": ""
+      },
+      {
+        "component": "select",
+        "name": "content_titleType",
+        "label": "Item heading level",
+        "value": "h3",
+        "options": [
+          {
+            "name": "Item heading (H3)",
+            "value": "h3"
+          }
+        ]
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "content_description",
+        "label": "Description (optional)",
+        "value": ""
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "facts",
+        "label": "Explicit named facts (see DOM contract)",
+        "required": true,
+        "value": "",
+        "description": "Use bold-label paragraphs, not unlabelled positions. Keys: Category; Evidence; Assessment score; Assessment scale; Assessed at; Practice label; Source. Supply only source values; missing optional facts stay unavailable."
+      },
+      {
+        "component": "richtext",
+        "valueType": "string",
+        "name": "related",
+        "label": "Explicit related learning (optional)",
+        "value": ""
+      },
+      {
+        "component": "aem-content",
+        "name": "actions_action",
+        "label": "Approved related-learning destination (optional)"
+      },
+      {
+        "component": "text",
+        "valueType": "string",
+        "name": "actions_actionText",
+        "label": "Action label (required with destination)",
+        "value": ""
       }
     ]
   }
