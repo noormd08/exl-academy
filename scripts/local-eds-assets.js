@@ -65,6 +65,11 @@ export default async function prepareEdsBlockAssets(blockNames, stylesheet, depe
     block.dataset.blockStatus = 'loaded';
   }
   return {
+    dispose(container) {
+      [...container.querySelectorAll('div.block')].forEach((block) => {
+        modules.get(block.dataset.blockName)?.dispose?.(block);
+      });
+    },
     async decorateBlocks(container) {
       const blocks = [...container.querySelectorAll('div.block')]
         .filter((block) => modules.has(block.dataset.blockName));

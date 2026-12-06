@@ -10,6 +10,7 @@ import { prepareEdsBlockAssets } from '../scripts/mock-learner-eds.js';
 import { validateMockLearnerPage, validateRawLearningBlock } from '../scripts/mock-learner-page-api.js';
 import { createDocument, rawBlock, snapshot } from './helpers/learning-dom.js';
 import { validRecords } from './fixtures/learning-records.js';
+import { PERSONALIZED_HERO } from '../scripts/personalized-hero-contract.js';
 
 afterEach(() => mock.restoreAll());
 
@@ -170,10 +171,14 @@ test('uncontrolled or duplicated asset names are rejected before I/O', async () 
 LEARNING_BLOCKS.forEach((name) => {
   test(`the API validates ${name} metadata but still rejects malformed raw content`, () => {
     assert.doesNotThrow(() => validateMockLearnerPage({
-      schemaVersion: 1,
+      schemaVersion: 2,
       demoOnly: true,
       source: 'synthetic-demo',
-      sections: [{ planIndex: 0, block: name, html: `<div><div class="${name}"></div></div>` }],
+      optionalPlan: { schemaVersion: 1, blocks: [name] },
+      sections: [
+        { planIndex: 0, block: PERSONALIZED_HERO, html: 'Controlled mandatory section, not parsed in this envelope test' },
+        { planIndex: 1, block: name, html: `<div><div class="${name}"></div></div>` },
+      ],
       omittedSections: [],
     }));
     const malformed = createDocument().createElement('div');

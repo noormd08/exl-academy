@@ -2,6 +2,9 @@ import { LEARNING_BLOCKS } from './learning-blocks.js';
 import {
   FACT_LABELS, factFields, internalUrl, LearningContentError,
 } from './learning-block-utils.js';
+import {
+  PERSONALIZED_HERO, HERO_META_LABELS, HERO_FACT_LABELS, readPersonalizedHero,
+} from './personalized-hero-contract.js';
 
 export const DEMO_LEARNERS = Object.freeze([
   Object.freeze({ id: 'DEMO_USER_001', label: 'Developer' }),
@@ -17,7 +20,7 @@ export const DEMO_LEARNERS = Object.freeze([
 ]);
 
 // Frontend implementation support, not a replacement for backend registry eligibility.
-export const PAGE_BLOCKS = Object.freeze(['cards', 'columns', 'hero', ...LEARNING_BLOCKS]);
+export const PAGE_BLOCKS = Object.freeze(['cards', 'columns', 'hero', ...LEARNING_BLOCKS, PERSONALIZED_HERO]);
 const LEARNING_EMPTY_REASONS = Object.freeze({
   'learning-spotlight': 'no_featured_learning',
   'continue-learning': 'no_started_courses',
@@ -41,8 +44,9 @@ function requirePage(valid, message = 'The local page service returned an invali
 
 function hasFields(value, fields) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-    && Object.keys(value).length === fields.length
-    && fields.every((field) => Object.hasOwn(value, field));
+    && Reflect.ownKeys(value).length === fields.length
+    && fields.every((field) => Object.hasOwn(value, field)
+      && Object.hasOwn(Object.getOwnPropertyDescriptor(value, field), 'value'));
 }
 
 export function isMockLearnerPageEnabled(location) {
@@ -52,24 +56,34 @@ export function isMockLearnerPageEnabled(location) {
 }
 
 export function validateMockLearnerPage(response) {
-  requirePage(hasFields(response, ['schemaVersion', 'demoOnly', 'source', 'sections', 'omittedSections'])
-    && response.schemaVersion === 1 && response.demoOnly === true && response.source === 'synthetic-demo'
+  requirePage(hasFields(response, ['schemaVersion', 'demoOnly', 'source', 'optionalPlan', 'sections', 'omittedSections'])
+    && response.schemaVersion === 2 && response.demoOnly === true && response.source === 'synthetic-demo'
     && Array.isArray(response.sections) && Array.isArray(response.omittedSections));
+  requirePage(hasFields(response.optionalPlan, ['schemaVersion', 'blocks'])
+    && response.optionalPlan.schemaVersion === 1 && Array.isArray(response.optionalPlan.blocks));
+  const optional = response.optionalPlan.blocks;
+  requirePage(optional.length <= 5
+    && Reflect.ownKeys(optional).length === optional.length + 1
+    && [...optional].every((name, index) => Object.hasOwn(optional, index)
+      && PAGE_BLOCKS.includes(name) && name !== 'hero' && name !== PERSONALIZED_HERO));
+  const names = [PERSONALIZED_HERO, ...optional];
   const count = response.sections.length + response.omittedSections.length;
-  requirePage(count > 0 && count <= 6);
+  requirePage(count === names.length && count <= 6);
   const indexes = new Set();
   [[response.sections, false], [response.omittedSections, true]].forEach(([items, omitted]) => {
+    requirePage(Reflect.ownKeys(items).length === items.length + 1
+      && [...items].every((item, index) => Object.hasOwn(items, index)));
     let previous = -1;
     items.forEach((item) => {
       requirePage(hasFields(item, omitted
         ? ['planIndex', 'block', 'status', 'reason'] : ['planIndex', 'block', 'html']));
       requirePage(Number.isInteger(item.planIndex) && item.planIndex > previous
         && item.planIndex < count && !indexes.has(item.planIndex)
-        && PAGE_BLOCKS.includes(item.block));
+        && item.block === names[item.planIndex]);
       previous = item.planIndex;
       indexes.add(item.planIndex);
       if (omitted) {
-        requirePage(['empty', 'blocked'].includes(item.status)
+        requirePage(item.planIndex !== 0 && ['empty', 'blocked'].includes(item.status)
           && typeof item.reason === 'string' && /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(item.reason));
         requirePage(item.status !== 'empty'
           || (item.block === 'cards' && item.reason === 'no_learner_activity')
@@ -79,7 +93,8 @@ export function validateMockLearnerPage(response) {
       }
     });
   });
-  requirePage(indexes.size === count);
+  requirePage(indexes.size === count && response.sections[0]?.planIndex === 0
+    && response.sections[0].block === PERSONALIZED_HERO);
   return response;
 }
 
@@ -166,7 +181,8 @@ function suppliedUrl(value, doc, image = false) {
 function validateNewTree(node, block, name, doc, depth = 0) {
   if (node.nodeType === 3) return;
   requirePage(node.nodeType === 1 && depth <= 8
-    && ['DIV', 'SPAN', 'H2', 'H3', 'P', 'STRONG', 'EM', 'BR', 'UL', 'OL', 'LI', 'A', 'PICTURE', 'IMG'].includes(node.tagName));
+    && ['DIV', 'SPAN', 'H2', 'H3', 'P', 'STRONG', 'EM', 'BR', 'UL', 'OL', 'LI', 'A', 'PICTURE', 'IMG',
+      ...(name === PERSONALIZED_HERO ? ['H1'] : [])].includes(node.tagName));
   const attributes = [...node.attributes];
   if (node === block) {
     requirePage(attributes.length === 1 && attributes[0].name === 'class'
@@ -185,10 +201,12 @@ function validateNewTree(node, block, name, doc, depth = 0) {
   [...node.childNodes].forEach((child) => validateNewTree(child, block, name, doc, depth + 1));
 }
 
-function validateFacts(cell, name) {
+function validateFacts(cell, name, labels) {
   if (!cell) return new Map();
   const paragraphs = elementChildren(cell, 'DIV');
-  const allowed = new Set(factFields(name).map((field) => `${FACT_LABELS[field]}:`));
+  const fieldLabels = labels ? Object.values(labels)
+    : factFields(name).map((field) => FACT_LABELS[field]);
+  const allowed = new Set(fieldLabels.map((label) => `${label}:`));
   const found = new Map();
   paragraphs.forEach((paragraph) => {
     const children = [...paragraph.childNodes];
@@ -280,6 +298,28 @@ export function validateRawLearningBlock(block, name, doc = block.ownerDocument)
   });
 }
 
+export function validateRawPersonalizedHero(block, doc = block.ownerDocument) {
+  validateNewTree(block, block, PERSONALIZED_HERO, doc);
+  const rows = elementChildren(block, 'DIV');
+  requirePage(rows.length >= 1);
+  const intro = elementChildren(rows[0], 'DIV', 2);
+  validatePlainContent(intro[0], 'H1');
+  validateFacts(intro[1], PERSONALIZED_HERO, HERO_META_LABELS);
+  rows.slice(1).forEach((row) => {
+    const item = elementChildren(row, 'DIV', 4);
+    validatePlainContent(item[0], 'H3');
+    validateFacts(item[1], PERSONALIZED_HERO, HERO_FACT_LABELS);
+    validatePictureCell(item[2]);
+    validateActionsCell(item[3], 2);
+  });
+  try {
+    readPersonalizedHero(block, doc);
+  } catch (error) {
+    if (!(error instanceof LearningContentError)) throw error;
+    throw new MockLearnerPageError('The local page service returned an invalid mandatory Hero.');
+  }
+}
+
 /** Inert parsing, block-specific structure checks, then safe node reconstruction. */
 export function parseMockEdsSection(section, doc = document) {
   requirePage(PAGE_BLOCKS.includes(section.block) && typeof section.html === 'string');
@@ -290,10 +330,12 @@ export function parseMockEdsSection(section, doc = document) {
   const [block] = elementChildren(rawSection, 'DIV', 1);
   requirePage(block.tagName === 'DIV' && block.getAttribute('class') === section.block);
   const rows = elementChildren(block, 'DIV');
-  const learning = LEARNING_BLOCKS.includes(section.block);
+  const personalizedHero = section.block === PERSONALIZED_HERO;
+  const learning = LEARNING_BLOCKS.includes(section.block) || personalizedHero;
   if (learning) {
     requirePage(rawSection.attributes.length === 0);
-    validateRawLearningBlock(block, section.block, doc);
+    if (personalizedHero) validateRawPersonalizedHero(block, doc);
+    else validateRawLearningBlock(block, section.block, doc);
   } else if (section.block === 'cards') {
     requirePage(rows.length > 0);
     rows.forEach((row) => validateCell(elementChildren(row, 'DIV', 1)[0], 'H3'));
@@ -307,7 +349,8 @@ export function parseMockEdsSection(section, doc = document) {
   function copy(node) {
     if (node.nodeType === 3) return doc.createTextNode(node.textContent);
     requirePage(node.nodeType === 1 && (learning
-      ? ['DIV', 'SPAN', 'H2', 'H3', 'P', 'STRONG', 'EM', 'BR', 'UL', 'OL', 'LI', 'A', 'PICTURE', 'IMG']
+      ? ['DIV', 'SPAN', 'H2', 'H3', 'P', 'STRONG', 'EM', 'BR', 'UL', 'OL', 'LI', 'A', 'PICTURE', 'IMG',
+        ...(personalizedHero ? ['H1'] : [])]
       : ['DIV', 'H2', 'H3', 'P', 'STRONG']).includes(node.tagName));
     const attributes = [...node.attributes];
     if (!learning) {

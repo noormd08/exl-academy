@@ -47,8 +47,12 @@ async function mount(main, dependencies) {
   let pending;
   let selectedId;
   let active;
-  function fail(message) {
+  function clearResults() {
+    assets?.dispose?.(results);
     results.replaceChildren();
+  }
+  function fail(message) {
+    clearResults();
     main.dataset.mockLearnerState = 'error';
     main.setAttribute('aria-busy', 'false');
     status.setAttribute('role', 'alert');
@@ -62,12 +66,14 @@ async function mount(main, dependencies) {
     pending = new AbortController();
     const { signal } = pending;
     selectedId = learnerId;
-    results.replaceChildren();
+    clearResults();
+    wrapper.replaceChildren(heading, intro, status, retry);
     retry.hidden = true;
     main.dataset.mockLearnerState = 'loading';
     main.setAttribute('aria-busy', 'true');
     status.setAttribute('role', 'status');
     status.textContent = 'Planning your synthetic learner page...';
+    let staging;
     try {
       if (!DEMO_LEARNERS.some(({ id }) => id === learnerId)) {
         throw new MockLearnerPageError('Unknown or missing synthetic demo learner. Provide a valid learner ID in the URL.');
@@ -76,17 +82,22 @@ async function mount(main, dependencies) {
       if (current !== generation) return;
       const response = validateMockLearnerPage(await requestPage(learnerId, { signal }));
       if (current !== generation || signal.aborted) return;
-      const staging = doc.createElement('div');
+      staging = doc.createElement('div');
       response.sections.forEach((section) => staging.append(parseSection(section, doc)));
       await assets.decorate(staging);
-      if (current !== generation || signal.aborted) return;
+      if (current !== generation || signal.aborted) {
+        assets.dispose?.(staging);
+        return;
+      }
       results.replaceChildren(...staging.children);
+      wrapper.replaceChildren(intro, status, retry);
       main.dataset.mockLearnerState = response.sections.length ? 'ready' : 'empty';
       main.setAttribute('aria-busy', 'false');
       status.textContent = response.sections.length
         ? `Synthetic learner page ready. ${response.omittedSections.length} sections omitted for unavailable or empty data.`
         : 'No sections are available for this synthetic learner.';
     } catch (error) {
+      if (staging) assets?.dispose?.(staging);
       if (current !== generation || signal.aborted) return;
       // eslint-disable-next-line no-console
       console.warn('[mock-learner-page] Page generation or decoration unavailable.');

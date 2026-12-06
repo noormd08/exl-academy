@@ -5,15 +5,20 @@ import { LEARNING_BLOCKS } from '../scripts/learning-blocks.js';
 import { validateMockLearnerPage, validateRawLearningBlock } from '../scripts/mock-learner-page-api.js';
 import { createDocument, fixtureCell, rawBlock } from './helpers/learning-dom.js';
 import { course, validRecords } from './fixtures/learning-records.js';
+import { PERSONALIZED_HERO } from '../scripts/personalized-hero-contract.js';
 
 function envelope(block, omitted = false) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     demoOnly: true,
     source: 'synthetic-demo',
-    sections: omitted ? [] : [{ planIndex: 0, block, html: `<div><div class="${block}"></div></div>` }],
+    optionalPlan: { schemaVersion: 1, blocks: [block] },
+    sections: [
+      { planIndex: 0, block: PERSONALIZED_HERO, html: 'Controlled mandatory section, not parsed in envelope-only tests' },
+      ...(omitted ? [] : [{ planIndex: 1, block, html: `<div><div class="${block}"></div></div>` }]),
+    ],
     omittedSections: omitted ? [{
-      planIndex: 0, block, status: 'empty', reason: 'no_started_courses',
+      planIndex: 1, block, status: 'empty', reason: 'no_started_courses',
     }] : [],
   };
 }
@@ -44,11 +49,12 @@ LEARNING_BLOCKS.forEach((name) => {
   });
 });
 
-test('all eleven names share the original complete-index envelope and unchanged six-instance limit', () => {
+test('version-2 composition preserves learning grammars and enforces one mandatory plus at most five optional indexes', () => {
   const response = envelope('learning-stats');
-  response.sections = Array.from({ length: 6 }, (_, planIndex) => ({
-    planIndex, block: 'learning-stats', html: '<div>Not parsed by envelope validation</div>',
-  }));
+  response.optionalPlan.blocks = Array(5).fill('learning-stats');
+  response.sections = [response.sections[0], ...Array.from({ length: 5 }, (_, index) => ({
+    planIndex: index + 1, block: 'learning-stats', html: '<div>Not parsed by envelope validation</div>',
+  }))];
   assert.doesNotThrow(() => validateMockLearnerPage(response));
   response.sections.push({ ...response.sections[0], planIndex: 6 });
   assert.throws(() => validateMockLearnerPage(response));

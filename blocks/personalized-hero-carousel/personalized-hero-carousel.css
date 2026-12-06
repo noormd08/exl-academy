@@ -1,0 +1,247 @@
+.personalized-hero-carousel {
+  min-width: 0;
+  min-height: 384px;
+  border: 1px solid var(--exl-learning-border, #dadada);
+  border-radius: 12px;
+  padding: 16px;
+  background: #eef2ff;
+  color: var(--text-color, #131313);
+}
+
+.personalized-hero-carousel [hidden] {
+  display: none;
+}
+
+.personalized-hero-header {
+  min-width: 0;
+  height: auto;
+}
+
+.personalized-hero-header h1 {
+  margin: 0;
+  font-family: var(--heading-font-family, arial, sans-serif);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.personalized-hero-header p {
+  margin: 16px 0 0;
+}
+
+.personalized-hero-content {
+  min-width: 0;
+  margin-top: 24px;
+}
+
+.personalized-hero-content > h2 {
+  margin: 0 0 16px;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.personalized-hero-viewport {
+  min-width: 0;
+  width: 100%;
+  max-width: 760px;
+}
+
+.personalized-hero-single {
+  max-width: 380px;
+}
+
+.personalized-hero-slides {
+  display: grid;
+  grid-template-columns: repeat(var(--personalized-hero-columns, 1), minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.personalized-hero-slides > li {
+  min-width: 0;
+  width: 100%;
+  max-width: 380px;
+}
+
+.personalized-hero-carousel .learning-card {
+  min-height: 176px;
+  height: 100%;
+}
+
+.personalized-hero-carousel .learning-has-media {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.personalized-hero-carousel .learning-media {
+  width: 56px;
+  height: 56px;
+  margin: 16px 0 0 16px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.personalized-hero-carousel .learning-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.personalized-hero-controls {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 760px;
+  margin-top: 24px;
+}
+
+.personalized-hero-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.personalized-hero-position {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.personalized-hero-carousel .personalized-hero-controls button {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.personalized-hero-controls button[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.personalized-hero-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.personalized-hero-carousel .personalized-hero-controls .personalized-hero-indicator {
+  border: 1px solid transparent;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0;
+}
+
+.personalized-hero-indicator::after {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  content: "";
+}
+
+.personalized-hero-indicator[aria-current="true"]::after {
+  background: currentcolor;
+}
+
+.personalized-hero-controls button:focus-visible,
+.personalized-hero-header h1:focus-visible {
+  outline: 3px solid var(--exl-learning-focus, #1d3ecf);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px white;
+}
+
+.personalized-hero-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (width >= 360px) {
+  .personalized-hero-carousel {
+    padding: 20px;
+  }
+
+  .personalized-hero-header h1 {
+    font-size: 32px;
+  }
+}
+
+@media (width >= 600px) {
+  .personalized-hero-carousel {
+    padding: 24px;
+  }
+
+  .personalized-hero-header h1 {
+    font-size: 36px;
+  }
+
+  .personalized-hero-content > h2 {
+    font-size: 24px;
+  }
+}
+
+@media (width >= 900px) {
+  .personalized-hero-carousel {
+    min-height: 400px;
+    padding: 32px;
+  }
+
+  .personalized-hero-header h1 {
+    font-size: 44px;
+  }
+
+  .personalized-hero-content > h2 {
+    font-size: 28px;
+  }
+
+  .personalized-hero-slides {
+    gap: 24px;
+  }
+
+  .personalized-hero-carousel .learning-media {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .personalized-hero-carousel *,
+  .personalized-hero-carousel *::after {
+    transition: none;
+    animation: none;
+    scroll-behavior: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .personalized-hero-carousel {
+    border-color: canvastext;
+    background: canvas;
+    color: canvastext;
+  }
+
+  .personalized-hero-controls button:focus-visible,
+  .personalized-hero-header h1:focus-visible {
+    outline-color: highlight;
+    box-shadow: none;
+  }
+}

@@ -6,6 +6,7 @@ import {
 } from 'node:test';
 import initMockLearnerPage from '../scripts/mock-learner-page.js';
 import prepareLocalEdsAssets from '../scripts/mock-learner-eds.js';
+import { PERSONALIZED_HERO } from '../scripts/personalized-hero-contract.js';
 import {
   DEMO_LEARNERS, MockLearnerPageError, isMockLearnerPageEnabled,
   requestMockLearnerPage, validateMockLearnerPage,
@@ -56,10 +57,14 @@ const originalDocument = globalThis.document;
 
 function responseFor(block = 'cards', html = 'synthetic section') {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     demoOnly: true,
     source: 'synthetic-demo',
-    sections: [{ planIndex: 0, block, html }],
+    optionalPlan: { schemaVersion: 1, blocks: [block] },
+    sections: [
+      { planIndex: 0, block: PERSONALIZED_HERO, html },
+      { planIndex: 1, block, html },
+    ],
     omittedSections: [],
   };
 }
@@ -89,6 +94,11 @@ function controlledSection(section, doc) {
   const block = doc.createElement('div');
   block.className = section.block;
   block.textContent = section.html;
+  if (section.block === PERSONALIZED_HERO) {
+    const heading = doc.createElement('h1');
+    heading.textContent = section.html;
+    block.append(heading);
+  }
   outer.append(block);
   return outer;
 }
@@ -136,7 +146,7 @@ test('all ten URL profiles flow through the existing API utility and reload inde
         ...options,
         fetchImpl: async (url, requestOptions) => {
           calls.push({ url, options: requestOptions });
-          return { ok: true, json: async () => responseFor('hero', `${id}: ${label}`) };
+          return { ok: true, json: async () => responseFor('cards', `${id}: ${label}`) };
         },
       }),
       parseSection: controlledSection,
@@ -200,25 +210,31 @@ test('API/network/JSON failures are safe UI errors, not raw server diagnostics',
   }), /invalid JSON/);
 });
 
-test('response validation preserves repeats and indexed omissions, including an all-omitted page', () => {
+test('response validation preserves repeats/indexed optional omissions while never omitting the mandatory Hero', () => {
   const response = responseFor();
-  response.sections.push({ planIndex: 2, block: 'cards', html: 'another occurrence' });
+  response.optionalPlan.blocks = ['cards', 'columns', 'cards'];
+  response.sections.push({ planIndex: 3, block: 'cards', html: 'another occurrence' });
   response.omittedSections.push({
-    planIndex: 1, block: 'hero', status: 'blocked', reason: 'unavailable',
+    planIndex: 2, block: 'columns', status: 'blocked', reason: 'unavailable',
   });
   assert.equal(validateMockLearnerPage(response), response);
-  response.sections = [];
+  response.optionalPlan.blocks = ['cards'];
+  response.sections = [response.sections[0]];
   response.omittedSections = [{
-    planIndex: 0, block: 'cards', status: 'empty', reason: 'no_learner_activity',
+    planIndex: 1, block: 'cards', status: 'empty', reason: 'no_learner_activity',
   }];
   assert.equal(validateMockLearnerPage(response), response);
+  response.sections = [];
+  assert.throws(() => validateMockLearnerPage(response), MockLearnerPageError);
 });
 
 test('response validation rejects unknown blocks, broken indexes, wrong metadata and malformed payloads', () => {
   const changes = [
-    (page) => { page.schemaVersion = 2; },
+    (page) => { page.schemaVersion = 1; },
     (page) => { page.demoOnly = false; },
     (page) => { page.source = 'live'; },
+    (page) => { page.optionalPlan.blocks[0] = 'hero'; },
+    (page) => { page.optionalPlan.blocks[0] = PERSONALIZED_HERO; },
     (page) => { page.sections[0].block = 'header'; },
     (page) => { page.sections[0].planIndex = 1; },
     (page) => { page.sections[0].html = null; },
@@ -262,6 +278,7 @@ test('URL-selected page mounts once, waits for decoration, and keeps EXL shell o
   finishDecoration();
   await controller.ready;
   assert.equal(main.dataset.mockLearnerState, 'ready');
+  assert.equal(main.querySelectorAll('*').filter((node) => node.tagName === 'H1').length, 1);
   assert.deepEqual(calls, ['DEMO_USER_001']);
   await controller.load('DEMO_USER_001');
   assert.equal(calls.length, 1);
@@ -283,7 +300,7 @@ test('a URL-selected reload cancels the old request and ignores its later stale 
   const reloading = controller.load(window.location.searchParams.get('learner'));
   assert.equal(requests[0].signal.aborted, true);
   assert.equal(pageResults(main).children.length, 0);
-  requests[1].resolve(responseFor('hero', 'Business result'));
+  requests[1].resolve(responseFor('cards', 'Business result'));
   await reloading;
   assert.equal(pageResults(main).children[0].children[0].textContent, 'Business result');
   requests[0].resolve(responseFor('cards', 'Stale Developer result'));
@@ -298,9 +315,11 @@ test('a URL-selected reload preserves query flags and ignores earlier delayed de
   let earlierDecorationStarted;
   const started = new Promise((resolve) => { earlierDecorationStarted = resolve; });
   let decorations = 0;
+  const discarded = [];
   const main = document.createElement('main');
   const controller = await initMockLearnerPage(main, {
     prepareAssets: async () => ({
+      dispose: (container) => { discarded.push(container.children.length); },
       decorate: async () => {
         decorations += 1;
         if (decorations === 1) {
@@ -309,7 +328,7 @@ test('a URL-selected reload preserves query flags and ignores earlier delayed de
         }
       },
     }),
-    requestPage: async (id) => responseFor('hero', id),
+    requestPage: async (id) => responseFor('cards', id),
     parseSection: controlledSection,
   });
   await started;
@@ -323,6 +342,7 @@ test('a URL-selected reload preserves query flags and ignores earlier delayed de
   assert.equal(window.location.searchParams.get('mockLearnerPage'), '1');
   assert.equal(window.location.searchParams.get('campaign'), 'demo');
   assert.equal(window.location.hash, '#learning');
+  assert.deepEqual(discarded.filter(Boolean), [2]);
 });
 
 test('API and parsing failures show retry, clear results, and do not fabricate an EDS fallback', async () => {
@@ -364,7 +384,7 @@ test('Retry reads the current URL without restoring a previous learner or changi
     requestPage: async (id) => {
       calls.push(id);
       if (calls.length === 1) throw new MockLearnerPageError('Service unavailable.');
-      return responseFor('hero', id);
+      return responseFor('cards', id);
     },
     parseSection: controlledSection,
   });
@@ -380,13 +400,13 @@ test('Retry reads the current URL without restoring a previous learner or changi
   assert.equal(window.location.href, href);
 });
 
-test('an all-omitted response becomes a truthful plain empty state', async () => {
+test('an all-omitted page without its mandatory Hero fails safely instead of manufacturing a greeting', async () => {
   const main = document.createElement('main');
   const response = {
     ...responseFor(),
     sections: [],
     omittedSections: [{
-      planIndex: 0, block: 'cards', status: 'empty', reason: 'no_learner_activity',
+      planIndex: 1, block: 'cards', status: 'empty', reason: 'no_learner_activity',
     }],
   };
   const controller = await initMockLearnerPage(main, {
@@ -395,9 +415,10 @@ test('an all-omitted response becomes a truthful plain empty state', async () =>
     parseSection: () => { throw new Error('No omitted section may be parsed'); },
   });
   await controller.ready;
-  assert.equal(main.dataset.mockLearnerState, 'empty');
+  assert.equal(main.dataset.mockLearnerState, 'error');
   assert.equal(pageResults(main).children.length, 0);
-  assert.match(main.querySelectorAll('*').find((node) => node.attributes.some(({ name }) => name === 'role')).textContent, /No sections/);
+  assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
+  assert.equal(retryButton(main).hidden, false);
 });
 
 test('missing, invalid, empty and malformed URL learners fail without requesting another profile', async () => {
@@ -441,7 +462,7 @@ test('repeated learner query parameters retain deterministic first-occurrence se
     // eslint-disable-next-line no-await-in-loop
     const controller = await initMockLearnerPage(main, {
       prepareAssets: async () => ({ decorate: async () => {} }),
-      requestPage: async (id) => { calls.push(id); return responseFor('hero', id); },
+      requestPage: async (id) => { calls.push(id); return responseFor('cards', id); },
       parseSection: controlledSection,
     });
     // eslint-disable-next-line no-await-in-loop
@@ -462,6 +483,41 @@ test('a decoration failure never marks the page ready or displays partial conten
   await controller.ready;
   assert.equal(main.dataset.mockLearnerState, 'error');
   assert.equal(pageResults(main).children.length, 0);
+});
+
+test('invalid mandatory Hero parsing rejects the entire otherwise valid page and retains the error H1', async () => {
+  const main = document.createElement('main');
+  let heroAttempts = 0;
+  let optionalAttempts = 0;
+  let decorations = 0;
+  const controller = await initMockLearnerPage(main, {
+    prepareAssets: async () => ({ decorate: async () => { decorations += 1; } }),
+    requestPage: async () => responseFor(),
+    parseSection: (section, doc) => {
+      if (section.block === PERSONALIZED_HERO) {
+        heroAttempts += 1;
+        throw new MockLearnerPageError('Invalid mandatory Hero.');
+      }
+      optionalAttempts += 1;
+      return controlledSection(section, doc);
+    },
+  });
+  await controller.ready;
+  assert.equal(heroAttempts, 1);
+  assert.equal(optionalAttempts, 0);
+  assert.equal(decorations, 0);
+  assert.equal(main.dataset.mockLearnerState, 'error');
+  assert.equal(pageResults(main).children.length, 0);
+  assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
+});
+
+test('explicit empty optional plan permits only the supplied mandatory Hero, never frontend insertion', () => {
+  const response = responseFor();
+  response.optionalPlan.blocks = [];
+  response.sections = [response.sections[0]];
+  assert.equal(validateMockLearnerPage(response), response);
+  response.sections = [];
+  assert.throws(() => validateMockLearnerPage(response), MockLearnerPageError);
 });
 
 test('asset preparation failure is explicit and retry prepares assets before making a page request', async () => {
@@ -507,13 +563,14 @@ test('ordinary, nonlocal and custom-demo URLs never mount the dashboard shell or
   }
 });
 
-test('the shell preserves all six returned occurrences and their order without injecting another Hero', async () => {
-  const names = ['hero', 'cards', 'columns', 'learning-stats', 'cards', 'hero'];
+test('the shell preserves one mandatory plus five optional occurrences and repeats without injecting another Hero', async () => {
+  const names = [PERSONALIZED_HERO, 'cards', 'columns', 'learning-stats', 'cards', 'columns'];
   const main = document.createElement('main');
   const controller = await initMockLearnerPage(main, {
     prepareAssets: async () => ({ decorate: async () => {} }),
     requestPage: async () => ({
       ...responseFor(),
+      optionalPlan: { schemaVersion: 1, blocks: names.slice(1) },
       sections: names.map((block, planIndex) => ({ block, planIndex, html: `Source occurrence ${planIndex}` })),
     }),
     parseSection: controlledSection,
@@ -524,9 +581,9 @@ test('the shell preserves all six returned occurrences and their order without i
     .map((section) => section.children[0].className);
   assert.deepEqual(renderedNames, names);
   assert.equal(pageResults(main).children.length, 6);
-  const hasNewHero = main.querySelectorAll('*')
-    .some((node) => node.classList.contains('personalized-hero-carousel'));
-  assert.equal(hasNewHero, false);
+  const heroes = main.querySelectorAll('*')
+    .filter((node) => node.classList.contains(PERSONALIZED_HERO));
+  assert.equal(heroes.length, 1);
   const shells = main.querySelectorAll('*')
     .filter((node) => node.classList.contains('mock-my-hub-shell'));
   assert.equal(shells.length, 1);
@@ -573,8 +630,8 @@ test('local asset preparation completes before shell mutation and reused decorat
       };
     },
   });
-  assert.equal(calls.filter((call) => call.startsWith('css:')).length, 13);
-  assert.equal(calls.filter((call) => call.startsWith('import:')).length, 11);
+  assert.equal(calls.filter((call) => call.startsWith('css:')).length, 14);
+  assert.equal(calls.filter((call) => call.startsWith('import:')).length, 12);
   calls.push('remote-shell-started');
   window.hlx.codeBasePath = 'https://remote-shell.example.test';
   const staging = document.createElement('div');

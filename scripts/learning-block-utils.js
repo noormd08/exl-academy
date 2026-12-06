@@ -151,7 +151,7 @@ export function internalUrl(value, doc) {
   return href;
 }
 
-export function action(cell) {
+export function action(cell, doc = cell?.ownerDocument) {
   if (!cell || (!cell.textContent.trim() && !cell.children.length)) return null;
   const anchors = [...cell.querySelectorAll('a')];
   requireContent(anchors.length === 1, 'An action needs one supplied link.');
@@ -161,7 +161,7 @@ export function action(cell) {
     checkAttributes(node);
   });
   const label = anchor.textContent.trim();
-  const href = internalUrl(anchor.getAttribute('href') || '', cell.ownerDocument);
+  const href = internalUrl(anchor.getAttribute('href') || '', doc);
   requireContent(label && label !== href && !/^https?:\/\//i.test(label)
     && cell.textContent.trim() === label, 'Missing descriptive action label.');
   return {
@@ -169,7 +169,7 @@ export function action(cell) {
   };
 }
 
-export function image(cell) {
+export function image(cell, doc = cell?.ownerDocument) {
   if (!cell) return null;
   const images = [...cell.querySelectorAll('img')];
   if (!images.length && !cell.textContent.trim()) {
@@ -182,14 +182,14 @@ export function image(cell) {
     checkAttributes(node);
     if (node.getAttribute('srcset')) {
       node.getAttribute('srcset').split(',').forEach((candidate) => {
-        internalUrl(candidate.trim().split(/\s+/)[0], cell.ownerDocument);
+        internalUrl(candidate.trim().split(/\s+/)[0], doc);
       });
     }
   });
   const [img] = images;
   requireContent(img.hasAttribute('alt'), 'A supplied image needs an explicit alternative.');
   return {
-    src: internalUrl(img.getAttribute('src') || '', cell.ownerDocument),
+    src: internalUrl(img.getAttribute('src') || '', doc),
     alt: img.getAttribute('alt'),
     cell,
     source: img,
@@ -290,7 +290,7 @@ export function learningItem(row, fixedKind = null) {
   };
 }
 
-function suppliedHeading(cell, tag) {
+export function suppliedHeading(cell, tag) {
   requireContent(cell, 'Missing content cell.');
   const headings = [...cell.querySelectorAll(tag)];
   requireContent(headings.length === 1 && headings[0].textContent.trim(), 'Missing supplied section heading.');
@@ -302,7 +302,7 @@ function suppliedHeading(cell, tag) {
   return headings[0];
 }
 
-function readFacts(cell, name) {
+export function namedFacts(cell, fieldLabels) {
   if (!cell) return {};
   const raw = text(cell);
   const paragraphs = [...cell.querySelectorAll('p')];
@@ -311,7 +311,7 @@ function readFacts(cell, name) {
     normalize(raw) === normalize(paragraphs.map((node) => node.textContent).join('')),
     'Facts require named paragraphs.',
   );
-  const allowed = new Map(factFields(name).map((field) => [`${FACT_LABELS[field]}:`, field]));
+  const allowed = new Map(Object.entries(fieldLabels).map(([field, label]) => [`${label}:`, field]));
   const values = {};
   paragraphs.forEach((paragraph) => {
     if (!paragraph.textContent.trim()) return;
@@ -328,7 +328,7 @@ function readFacts(cell, name) {
   return values;
 }
 
-function readActions(cell, name) {
+export function suppliedActions(cell, maximum = 1, doc = cell?.ownerDocument) {
   if (!cell) return {};
   [cell, ...cell.querySelectorAll('*')].forEach((node) => {
     requireContent(SCALAR_TAGS.has(node.tagName) || node.tagName === 'A', 'Invalid actions cell.');
@@ -337,13 +337,13 @@ function readActions(cell, name) {
   const anchors = [...cell.querySelectorAll('a')];
   const normalize = (value) => value.replace(/\s+/g, '');
   requireContent(
-    anchors.length <= (name === 'learning-spotlight' ? 2 : 1)
+    anchors.length <= maximum
     && normalize(cell.textContent) === normalize(anchors.map((node) => node.textContent).join('')),
     'Unexpected supplied action content.',
   );
   return Object.fromEntries(anchors.map((anchor, index) => {
-    const holder = el(cell.ownerDocument, 'div');
-    holder.append(cloneRich(anchor, cell.ownerDocument));
+    const holder = el(doc, 'div');
+    holder.append(cloneRich(anchor, doc));
     return [index === 0 ? 'action' : 'secondaryAction', holder];
   }));
 }
@@ -362,13 +362,16 @@ function readItem(row, cells, name) {
     const copy = cloneRich(node, row.ownerDocument, heading);
     if (copy) description.append(copy);
   });
+  const fieldLabels = Object.fromEntries(
+    factFields(name).map((field) => [field, FACT_LABELS[field]]),
+  );
   return {
     row,
     [titleField(name)]: title,
     description,
-    ...readFacts(facts, name),
+    ...namedFacts(facts, fieldLabels),
     [LEARNING_CELLS[name][2]]: third || null,
-    ...readActions(actions, name),
+    ...suppliedActions(actions, name === 'learning-spotlight' ? 2 : 1),
   };
 }
 

@@ -132,26 +132,30 @@ authentication, authorization, signed-in identity or real learner records**.
 Only the learner ID is sent to
 `GET http://127.0.0.1:9081/api/mock/learners/{learnerId}/page`, using no-store and request
 cancellation. The backend builds context, calls the Gemini block planner, prepares
-semantic data, populates JSON and renders raw EDS sections. No separate browser context
+the backend-owned mandatory Hero plus at most five optional names, populates JSON
+and renders raw EDS sections. Phase 25 returns a strict version-2 page envelope with
+`optionalPlan` separate from the complete indexed rendering plan. No separate browser context
 request, catalog upload, ALM call, frontend progress calculation or fallback layout is used.
 The backend needs its existing `GEMINI_API_KEY` and optional `GEMINI_MODEL`; no key is
 put in browser code. Provider/model availability is not established by mocked tests.
 
 The new consumer is separate from the restricted custom-demo `renderPage`/`copySafeNode`.
-It validates synthetic metadata, complete original plan indexes, omissions and exact
-supported block names, then inertly parses the response and reconstructs only approved
+It validates synthetic metadata, exactly one first mandatory Hero, the five-or-fewer
+optional plan, complete final indexes, omissions and exact supported block names,
+then inertly parses the response and reconstructs only approved
 raw EDS structures. Phase 17 adds the eight learning-block names through deliberate
 four-cell/named-fact/media/action validation, not unrestricted HTML. Original three-block
 grammar remains unchanged. Extra classes/attributes/scripts and unsafe destinations
 are rejected; optional approved internal images/actions follow the documented contract.
 Repeated occurrences remain separate sections.
 
-Before the remote header/footer starts, the opt-in integration now preloads all eleven
+Before the remote header/footer starts, the opt-in integration now preloads all twelve
 renderable local block JS/CSS assets, its control CSS and the shared learning stylesheet.
 It retains actual module references. Phase 18 lets Gemini select any statically approved
 name that the backend verifies as available for that learner; Spotlight and Recommendations
-remain unavailable without approved providers. The frontend loading/HTML contracts do
-not change. See the [personalization guide](../exl-academy-backend/docs/exl-academy-gemini-personalization.md).
+remain unavailable without approved providers. The existing eleven raw block grammars
+remain compatible; the new Hero has its own strict H1/four-cell contract. See the
+[personalization guide](../exl-academy-backend/docs/exl-academy-gemini-personalization.md).
 `decorateMain` performs normal EDS registration; each real preloaded decorator runs
 once, then `loadSection` finishes section readiness without reloading/redecorating a
 block. This adapter avoids the path-based `loadBlock` on later selections because the
@@ -160,17 +164,21 @@ code-base state nor any block/header/footer decorator is modified.
 
 Old learner sections are cleared while loading. Obsolete browser requests are aborted
 and stale results ignored. Error messages are safe and offer Retry; no partial decorated
-page is displayed. Backend omissions are respected, and an all-omitted page shows a
-truthful plain empty state. The header/footer remain stable and outside main content.
+page is displayed. Optional omissions are respected; the mandatory Hero is never
+manufactured or omitted. A valid zero-card Hero retains its supplied greeting/message.
+Discarded stages/results tear down the Hero resize observer through retained module
+references. The header/footer remain outside main content.
 
-The valid Gemini plan controls which subset appears and in what order. When selected,
+The valid optional Gemini plan controls which subset appears and in what order after
+the mandatory Hero. When selected,
 Cards contains the selected learner's explicit merged course/program enrollments,
 including the unchanged baseline records. Columns preserves the existing state/count
 meanings, separate from catalog totals of 300 courses and 30 programs.
 New catalog presence, goals or program membership do not automatically enroll or recommend
 items; Phase 15 enrollments are explicitly seeded. Empty-history/all-omitted behavior
-remains supported. Hero has the selected
-profile's existing text only, no invented image, greeting, goal or CTA.
+remains supported by the standalone legacy renderer. Legacy `hero` keeps its original
+profile-text grammar for compatible consumers but is excluded from this route's optional
+plan. The new mandatory carousel uses verified role/activity/explicit-award sources only.
 
 `npm test` includes controller/API/cancellation and preloaded-asset sequencing checks.
 Native-browser checks can use intercepted API and remote-shell fixtures with actual
@@ -180,6 +188,8 @@ in normal local use. A browser abort does not stop provider work already running
 the backend; existing bounded provider timeout/retry behavior remains unchanged.
 
 ### My Hub shell and responsive layout (Phase 24, scoped)
+
+The following records Phase 24 history; Phase 25 below implements its deferred Hero.
 
 The approved `shell-layout-only` implementation adds a 224px desktop sidebar and,
 below 900px, a Navigation band with an accessible native modal drawer. Only My Hub
@@ -197,6 +207,28 @@ the passing drawer follow-up and actual outage/Retry evidence. It also retains t
 failed capture results for six footer icons resolving to missing local paths; those
 captures are not complete branded-shell acceptance. No Adobe shell replacement,
 backend change or Phase 25 implementation is included.
+
+### Backend-owned Hero and one-plus-five integration (Phase 25)
+
+The page now renders one mandatory `personalized-hero-carousel` first, followed by
+up to five Gemini-selected eligible block names in exactly their returned order.
+Gemini never receives Hero cards/content or selects either Hero name on this route.
+Version-1 combined pages fail closed; the standalone legacy block/planner contracts
+and normal My Hub remain compatible.
+
+The backend deterministically projects all qualifying STARTED courses, then validated
+open-program summaries in source order; explicit awards are fallback only without
+usable ongoing cards. Current learner counts are 3/3/1/1/3/3/1/1/3/1. There is no
+arbitrary three-card truncation or fabricated image/action. The carousel has manual
+group navigation, actual page indicators, stable focus, zero/one-card states, exact
+progress and no autoplay. The existing Phase 24 sidebar/URL behavior is unchanged.
+
+See the [exact frontend contract](docs/exl-academy-personalized-hero-frontend-contract.md),
+[backend contract](../exl-academy-backend/docs/exl-academy-personalized-hero-contract.md)
+and [full Phase 25 integration report](docs/exl-academy-phase25-hero-integration.md).
+Current application native checks pass; official shell HTTP403 and the historical
+footer icon issue are separately retained. Captures are learning-surface evidence,
+not complete branded-shell acceptance.
 
 ### New learning block authoring laboratory (Phase 16)
 
