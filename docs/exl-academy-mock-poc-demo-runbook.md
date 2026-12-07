@@ -2,7 +2,8 @@
 
 **Synthetic data and existing Gemini-assisted EDS planning only.**
 No live ALM, signed-in learner, real enrollment, ALM credential or production deployment.
-See [current acceptance and limitations](exl-academy-phase31-mock-poc-final-acceptance.md).
+See [current Phase 32 acceptance and limitations](exl-academy-phase32-final-demo-acceptance.md)
+and [historical Phase 31 evidence](exl-academy-phase31-mock-poc-final-acceptance.md).
 
 ## 1. Start the two existing services
 
@@ -38,6 +39,26 @@ GET http://127.0.0.1:9081/api/mock/learners/{DEMO_USER_ID}/page
 It prepares one validated synthetic context, requests only optional names/order from
 the configured Gemini client, prepends the source-owned Hero, validates/populates/
 renders EDS and returns the existing six-key version-2 page envelope.
+
+### Readiness and process ownership
+
+Phase 32 found the existing frontend/backend listeners with lsof and confirmed their
+working directories. The existing services, not newly started agent-owned processes,
+served the verified native pages. Startup commands above match the actual scripts;
+agent-executed stop/start/outage acceptance remains sandbox-blocked.
+
+Before any manual outage exercise, inspect only the specific ports/processes:
+
+```bash
+lsof -nP -iTCP:3000 -sTCP:LISTEN
+lsof -nP -iTCP:9081 -sTCP:LISTEN
+```
+
+In a permitted user terminal, backend GET /health should return
+`{"status":"ok","mode":"synthetic-mock"}`. This is a manual readiness check, not a
+Phase 32 agent HTTP result. Frontend /my-hub should return HTML; the synthetic URL
+must then reach the ready status with the correct role, one first Hero and <=6 sections.
+Do not treat /health alone as evidence that Gemini or EDS decoration succeeded.
 
 ## 2. Select learners through the address bar
 
@@ -113,6 +134,10 @@ This is not live My Hub integration, ALM access or an additional planner section
   terminal with Control+C, reload a valid learner URL, then restart with the same
   command/configuration and activate Retry. Do not kill unrelated services.
   This instruction is not evidence that an outage/restart was executed by the agent.
+  Run it only when restart is permitted and the service is confirmed to be this POC.
+  Verify absent-before-load, lost-during-use, same-URL Retry recovery, a second learner,
+  and a repeated cycle. Record process ownership, network outcome, alert/Retry/focus
+  and actual recovered content; never label a mocked error as a real outage.
 - Provider failures use safe error/Retry; the existing client retries temporary
   upstream 503 only within its documented bound. There is no invented fallback plan.
   Respect 429 rate limits instead of repeatedly retrying.
@@ -126,7 +151,10 @@ This is not live My Hub integration, ALM access or an additional planner section
 Frontend, from its repository:
 
 ```bash
-node --experimental-default-type=module --test test/course-outline.test.mjs
+node --experimental-default-type=module --test \
+  test/exl-shell.test.mjs test/mock-learner-page.test.mjs \
+  test/mock-my-hub-shell.test.mjs test/personalized-hero.test.mjs \
+  test/course-outline.test.mjs
 npm test
 npm run lint
 npm run build:json
@@ -136,8 +164,9 @@ Backend, from its repository:
 
 ```bash
 ./node_modules/.bin/jest --runInBand --runTestsByPath \
+  test/eds-block-planner.test.js test/eds-block-orchestrator.test.js \
   test/mock-curriculum.test.js test/course-outline-integration.test.js \
-  test/eds-block-populator.test.js test/eds-html-renderer.test.js \
+  test/eds-html-renderer.test.js \
   test/personalized-hero.test.js test/mock-learner-page.test.js
 npm test -- --runInBand
 npm run lint
@@ -161,7 +190,9 @@ An unmeasured current viewport/crop is not a 320/360/390/430/768/1024/1280/1440 
 | Invalid learner | Correct the current URL; do not select another learner silently |
 | Partial/malformed response | Do not display raw HTML; inspect existing validation tests and bounded diagnostics |
 | EDS preparation/decoration failure | Verify installed local assets and console diagnostics; retain explicit error, not partial ready content |
-| Official shell CSP/IMS CORS/404 warnings | Distinguish remote shell issues from the local synthetic learning surface; do not weaken CSP or add fake shell content |
+| Header/footer asset-base race | Phase 32 scopes the existing shared asset base until each host's loaded event, restores it afterward and reports a 15-second lifecycle timeout; no copied remote assets or fake footer |
+| Official shell CSP/IMS CORS warnings | Remain external integration/policy limitations; signed-in IMS is not this mock experience. Do not allow unsafe-eval, weaken CORS or bypass sign-in |
+| Footer/CSS still fails | Preserve the diagnostic and check the actual remote request, lifecycle timeout and public asset availability; do not claim a branded-shell pass or copy Adobe assets locally |
 | Sandbox EPERM | Record blocked scope and request a policy review; not an application test pass |
 
 ## 8. Short stakeholder sequence
@@ -175,5 +206,39 @@ An unmeasured current viewport/crop is not a 320/360/390/430/768/1024/1280/1440 
 6. Compare actual optional names/order; explain the bounded Gemini/backend responsibilities.
 7. Open separate Outline preview, expand two sections, show null progress and HR unknown detail.
 8. Demonstrate invalid URL/recovery; disclose current acceptance limitations.
+
+## 9. Browser and accessibility evidence
+
+Use the native URLs, not old screenshots. If permitted browser DevTools/device
+emulation is available, set each CSS viewport explicitly:
+320x740, 360x800, 390x844, 430x932, 768x1024, 1024x768, 1280x800, 1440x900.
+Record actual CSS dimensions, browser/version, selected learner/state, screenshot
+path and overflow/focus observations. Every learner needs a desktop review; include
+each observed composition and heavy 002/005/009 content at narrow/wide sizes.
+Check the entire four-example Outline preview at all eight sizes, not an unrelated page.
+
+The agent's current tools cannot set/report those sizes; all remain NOT VERIFIED.
+Do not infer a viewport from crop dimensions, a breakpoint or device-pixel ratio.
+Do not use prohibited browser script/CDP/shell workarounds or install a scanner.
+
+Where existing permitted tools support it, run and record a real accessibility scan,
+computed foreground/background contrast, browser-menu 200% zoom and enabled reduced
+motion. Use 4.5:1 normal-text, 3:1 qualifying large-text and 3:1 meaningful non-text
+control/focus thresholds as applicable; appearance alone is not measurement.
+An actual screen-reader session needs its tool/browser/environment and observations
+recorded; a DOM snapshot is not one and does not certify screen-reader compliance.
+
+## 10. Demonstration dependency limits
+
+Core synthetic content and retained EDS modules do not depend on remote IMS sign-in.
+The normal branded route still loads the official external header/footer; that
+integration is retained, not replaced with a new shell or optional-auth mode.
+Phase 32 corrects a local asynchronous asset-base race but does not approve remote
+authentication, fix Adobe's origin policy or certify all external shell behavior.
+
+The separate static Outline preview already demonstrates its local EDS block without
+the remote shell/backend/provider. It is not a shell-free replacement for personalized
+My Hub. Report core rendering, shell, exact responsive/a11y and real outage results
+separately. Current overall acceptance remains conditional until the documented gaps close.
 
 **Do not push/deploy or begin another phase as part of this demonstration.**

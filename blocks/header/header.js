@@ -1,4 +1,5 @@
 import getEnvConfig from '../../scripts/utils/env-config.js';
+import loadExlShell from '../../scripts/utils/exl-shell.js';
 import { isUserSignedIn, onSignOut } from '../../scripts/utils/session.js';
 
 const envConfig = getEnvConfig();
@@ -31,47 +32,24 @@ function attachLocalHeaderCss(exlHeader) {
 async function loadExlHeader(header) {
   if (!header) throw new Error('Header element not found');
 
-  window.hlx = window.hlx || {};
-  // Stop the external module's shared aem.live bootstrap from running its own page load
-  // (which would mount a second header/footer). This app owns page loading.
-  window.hlx.DO_NOT_LOAD_PAGE = true;
   window.exlRootDomain = envConfig.exlDomain;
   const navLinkOrigin = window.exlRootDomain;
   const lang = document.documentElement.lang || 'en';
   ensureMeta('header-fragment', `/${lang}/global-fragments/header`);
   const khorosProfileUrl = `${envConfig.exlDomain}/api/action/khoros/profile-menu-list?platform=gainsight`;
 
-  const headerModule = await import(`${envConfig.exlDomain}/blocks/header/header.js`);
-
-  // Swap codeBasePath so the remote header's own internal asset/block resolution
-  // (nav items, search, etc.) points at the EXL domain instead of this app's domain.
-  const localCodeBasePath = window.hlx.codeBasePath || '';
-  window.hlx.codeBasePath = navLinkOrigin;
-
-  await headerModule.default(header, {
-    isUserSignedIn,
-    khorosProfileUrl,
-    lang,
-    navLinkOrigin,
-    onSignOut,
-  });
-
-  const exlHeader = header.querySelector('exl-header');
-  if (!exlHeader) {
-    // No shadow-DOM element to wait on — restore now rather than leaving codeBasePath swapped.
-    window.hlx.codeBasePath = localCodeBasePath;
-    return;
-  }
-
-  attachLocalHeaderCss(exlHeader);
-  exlHeader.addEventListener(
-    'header-loaded',
-    () => {
-      window.hlx.codeBasePath = localCodeBasePath;
-      attachLocalHeaderCss(exlHeader);
+  const exlHeader = await loadExlShell(header, {
+    name: 'header',
+    origin: navLinkOrigin,
+    options: {
+      isUserSignedIn,
+      khorosProfileUrl,
+      lang,
+      navLinkOrigin,
+      onSignOut,
     },
-    { once: true },
-  );
+  });
+  attachLocalHeaderCss(exlHeader);
 }
 
 /**
