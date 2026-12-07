@@ -60,6 +60,7 @@ async function mount(main, dependencies) {
     retry.hidden = false;
   }
   async function run(learnerId) {
+    const retryHadFocus = doc.activeElement === retry;
     generation += 1;
     const current = generation;
     pending?.abort();
@@ -102,6 +103,7 @@ async function mount(main, dependencies) {
       // eslint-disable-next-line no-console
       console.warn('[mock-learner-page] Page generation or decoration unavailable.');
       fail(error instanceof MockLearnerPageError ? error.message : 'Unable to load the synthetic page. Please retry.');
+      if (retryHadFocus && doc.activeElement === doc.body) retry.focus();
     }
   }
   function load(learnerId, force = false) {

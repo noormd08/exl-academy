@@ -89,6 +89,21 @@ function retryButton(main) {
   return findTag(pageControls(main), 'button');
 }
 
+function focusRetry(retry) {
+  document.body = document.createElement('body');
+  retry.focus = () => { document.activeElement = retry; };
+  let { hidden } = retry;
+  Object.defineProperty(retry, 'hidden', {
+    get: () => hidden,
+    set: (value) => {
+      hidden = value;
+      // Native focus resets when the loading state hides the Retry control.
+      if (value && document.activeElement === retry) document.activeElement = document.body;
+    },
+  });
+  retry.focus();
+}
+
 function controlledSection(section, doc) {
   const outer = doc.createElement('div');
   const block = doc.createElement('div');
@@ -374,6 +389,51 @@ test('API and parsing failures show retry, clear results, and do not fabricate a
   await controller.load('DEMO_USER_003');
   assert.equal(main.dataset.mockLearnerState, 'error');
   assert.equal(pageResults(main).children.length, 0);
+});
+
+test('failed keyboard Retry restores its focus after the loading state hides it', async () => {
+  let calls = 0;
+  const main = document.createElement('main');
+  const controller = await initMockLearnerPage(main, {
+    prepareAssets: async () => ({ decorate: async () => {} }),
+    requestPage: async () => {
+      calls += 1;
+      throw new MockLearnerPageError('Service unavailable.');
+    },
+  });
+  await controller.ready;
+  const retry = retryButton(main);
+  focusRetry(retry);
+  retry.dispatch('click');
+  await controller.load('DEMO_USER_001');
+  assert.equal(calls, 2);
+  assert.equal(main.dataset.mockLearnerState, 'error');
+  assert.equal(retry.hidden, false);
+  assert.equal(document.activeElement, retry);
+});
+
+test('failed Retry does not steal focus moved to another control while loading', async () => {
+  let calls = 0;
+  let rejectPending;
+  const main = document.createElement('main');
+  const controller = await initMockLearnerPage(main, {
+    prepareAssets: async () => ({ decorate: async () => {} }),
+    requestPage: () => {
+      calls += 1;
+      if (calls === 1) return Promise.reject(new MockLearnerPageError('Service unavailable.'));
+      return new Promise((resolve, reject) => { rejectPending = reject; });
+    },
+  });
+  await controller.ready;
+  const retry = retryButton(main);
+  focusRetry(retry);
+  retry.dispatch('click');
+  const other = document.createElement('button');
+  document.activeElement = other;
+  rejectPending(new MockLearnerPageError('Service unavailable.'));
+  await controller.load('DEMO_USER_001');
+  assert.equal(retry.hidden, false);
+  assert.equal(document.activeElement, other);
 });
 
 test('Retry reads the current URL without restoring a previous learner or changing the URL', async () => {
