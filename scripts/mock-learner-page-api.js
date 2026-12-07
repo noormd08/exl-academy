@@ -320,9 +320,11 @@ export function validateRawPersonalizedHero(block, doc = block.ownerDocument) {
   }
 }
 
-/** Inert parsing, block-specific structure checks, then safe node reconstruction. */
-export function parseMockEdsSection(section, doc = document) {
-  requirePage(PAGE_BLOCKS.includes(section.block) && typeof section.html === 'string');
+/** Inert parsing and reconstruction shared by the live grammars and the isolated preview. */
+function parseEdsSection(section, doc, validateOutline) {
+  const outline = section.block === 'cohort-course-outline' && typeof validateOutline === 'function';
+  requirePage((PAGE_BLOCKS.includes(section.block) || outline) && typeof section.html === 'string');
+  if (outline) requirePage(section.html.length > 0 && section.html.length <= 1000000);
   const template = doc.createElement('template');
   template.innerHTML = section.html;
   requirePage(template.content.childNodes.length === 1);
@@ -332,7 +334,10 @@ export function parseMockEdsSection(section, doc = document) {
   const rows = elementChildren(block, 'DIV');
   const personalizedHero = section.block === PERSONALIZED_HERO;
   const learning = LEARNING_BLOCKS.includes(section.block) || personalizedHero;
-  if (learning) {
+  if (outline) {
+    requirePage(rawSection.attributes.length === 0);
+    validateOutline(block, { raw: true });
+  } else if (learning) {
     requirePage(rawSection.attributes.length === 0);
     if (personalizedHero) validateRawPersonalizedHero(block, doc);
     else validateRawLearningBlock(block, section.block, doc);
@@ -348,12 +353,14 @@ export function parseMockEdsSection(section, doc = document) {
   }
   function copy(node) {
     if (node.nodeType === 3) return doc.createTextNode(node.textContent);
-    requirePage(node.nodeType === 1 && (learning
+    let tags = learning
       ? ['DIV', 'SPAN', 'H2', 'H3', 'P', 'STRONG', 'EM', 'BR', 'UL', 'OL', 'LI', 'A', 'PICTURE', 'IMG',
         ...(personalizedHero ? ['H1'] : [])]
-      : ['DIV', 'H2', 'H3', 'P', 'STRONG']).includes(node.tagName));
+      : ['DIV', 'H2', 'H3', 'P', 'STRONG'];
+    if (outline) tags = ['DIV', 'H2', 'H3', 'H4', 'P', 'STRONG', 'UL', 'LI'];
+    requirePage(node.nodeType === 1 && tags.includes(node.tagName));
     const attributes = [...node.attributes];
-    if (!learning) {
+    if (!learning && !outline) {
       requirePage(node === block
         ? attributes.length === 1 && attributes[0].name === 'class' && attributes[0].value === section.block
         : attributes.length === 0);
@@ -369,4 +376,16 @@ export function parseMockEdsSection(section, doc = document) {
     return safe;
   }
   return copy(rawSection);
+}
+
+export function parseMockEdsSection(section, doc = document) {
+  requirePage(PAGE_BLOCKS.includes(section.block));
+  return parseEdsSection(section, doc);
+}
+
+/** Preview-only support leaves the live name/envelope allowlist and preloaded assets unchanged. */
+export async function parseCourseOutlineEdsSection(html, doc = document) {
+  requirePage(typeof html === 'string', 'The preview requires backend-produced EDS HTML.');
+  const { COURSE_OUTLINE, readCourseOutline } = await import('./course-outline-contract.js');
+  return parseEdsSection({ block: COURSE_OUTLINE, html: html.trim() }, doc, readCourseOutline);
 }
