@@ -1,0 +1,2977 @@
+/* eslint-disable max-classes-per-file -- Consolidated suites retain their separate DOM fixtures. */
+import { describe as describePocSuite } from 'node:test';
+import * as pocModule0 from 'node:assert/strict';
+import * as pocModule1 from 'node:fs';
+import * as pocModule2 from 'node:test';
+import * as pocModule3 from '../scripts/course-outline-contract.js';
+import * as pocModule4 from '../scripts/mock-learner-page-api.js';
+import * as pocModule5 from '../blocks/cohort-course-outline/cohort-course-outline.js';
+import * as pocModule6 from '../scripts/course-outline-preview.js';
+import * as pocModule7 from './helpers/learning-dom.js';
+import * as pocModule8 from '../scripts/utils/exl-shell.js';
+import * as pocModule9 from '../scripts/learning-blocks.js';
+import * as pocModule10 from '../scripts/mock-learner-eds.js';
+import * as pocModule11 from './fixtures/learning-records.js';
+import * as pocModule12 from '../scripts/personalized-hero-contract.js';
+import * as pocModule13 from '../blocks/learning-spotlight/learning-spotlight.js';
+import * as pocModule14 from '../blocks/learning-stats/learning-stats.js';
+import * as pocModule15 from '../blocks/continue-learning/continue-learning.js';
+import * as pocModule16 from '../blocks/recommended-learning/recommended-learning.js';
+import * as pocModule17 from '../blocks/learning-path/learning-path.js';
+import * as pocModule18 from '../blocks/skills-development/skills-development.js';
+import * as pocModule19 from '../blocks/explore-categories/explore-categories.js';
+import * as pocModule20 from '../blocks/achievements/achievements.js';
+import * as pocModule21 from '../scripts/learning-block-utils.js';
+import * as pocModule22 from '../scripts/mock-for-you.js';
+import * as pocModule23 from '../scripts/mock-learner-page.js';
+import * as pocModule24 from '../scripts/mock-my-hub-shell.js';
+import * as pocModule25 from '../blocks/personalized-hero-carousel/personalized-hero-carousel.js';
+import * as pocModule26 from '../scripts/pl-plan.js';
+import * as pocModule27 from '../scripts/pl-layout.js';
+import * as pocModule28 from '../scripts/pl-alm.js';
+import * as pocModule29 from '../blocks/pl-todays-plan/pl-todays-plan.js';
+import * as pocModule30 from '../blocks/pl-my-priorities/pl-my-priorities.js';
+import * as pocModule31 from '../blocks/pl-recommended/pl-recommended.js';
+import * as pocModule32 from '../blocks/pl-cohort-readiness/pl-cohort-readiness.js';
+
+describePocSuite('course-outline.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { readFileSync } = pocModule1;
+  const { afterEach } = pocModule2;
+  const { mock } = pocModule2;
+  const { test } = pocModule2;
+  const { COURSE_OUTLINE } = pocModule3;
+  const { readCourseOutline } = pocModule3;
+  const { parseCourseOutlineEdsSection } = pocModule4;
+  const { parseMockEdsSection } = pocModule4;
+  const { PAGE_BLOCKS } = pocModule4;
+  const { validateMockLearnerPage } = pocModule4;
+  const decorate = pocModule5.default;
+  const { verifyCourseOutline } = pocModule5;
+  const initializePreview = pocModule6.default;
+  const { createDocument } = pocModule7;
+  const { snapshot } = pocModule7;
+  /* eslint-env node */
+  /* global globalThis */
+
+  const preview = readFileSync(new URL('../drafts/course-outline-preview.html', import.meta.url), 'utf8');
+  const examples = [...preview.matchAll(/<template data-outline-example="([^"]+)">([\s\S]*?)<\/template>/g)]
+    .map(([, name, html]) => ({ name, html }));
+  afterEach(() => mock.restoreAll());
+
+  const decode = (text) => text.replace(/&(amp|lt|gt|quot|#39);/g, (match, key) => ({
+    amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'",
+  }[key]));
+
+  // Extend the existing dependency-free DOM with inert-template construction, not browser layout.
+  function environment() {
+    const doc = createDocument();
+    doc.baseURI = 'http://localhost:3000/course-outline-preview?rum=off';
+    const create = doc.createElement;
+    function parse(html) {
+      const root = create('div');
+      const stack = [root];
+      (html.match(/<[^>]+>|[^<]+/g) || []).forEach((token) => {
+        if (token.startsWith('</')) {
+          assert.equal(stack.pop().tagName.toLowerCase(), token.slice(2, -1));
+        } else if (token.startsWith('<')) {
+          const name = token.match(/^<([\w-]+)/)[1];
+          const node = doc.createElement(name);
+          const attributeText = token.slice(name.length + 1, -1);
+          [...attributeText.matchAll(/([\w-]+)="([^"]*)"/g)].forEach(([, key, value]) => {
+            node.setAttribute(key, decode(value));
+          });
+          stack[stack.length - 1].append(node);
+          if (!['img', 'br', 'input'].includes(name)) stack.push(node);
+        } else stack[stack.length - 1].append(doc.createTextNode(decode(token)));
+      });
+      assert.equal(stack.length, 1);
+      Object.defineProperty(root, 'firstChild', { get: () => root.childNodes[0] });
+      return root;
+    }
+    doc.createElement = (name) => {
+      const node = create(name);
+      node.contains = (target) => node === target || node.querySelectorAll('*').includes(target);
+      node.focus = () => { doc.activeElement = node; };
+      if (name === 'template') {
+        let source = '';
+        Object.defineProperty(node, 'innerHTML', {
+          get: () => source,
+          set: (html) => { source = html; node.content = parse(html); },
+        });
+      }
+      return node;
+    };
+    return { doc, parse };
+  }
+
+  async function raw(index = 0, html = examples[index].html) {
+    const { doc } = environment();
+    const section = await parseCourseOutlineEdsSection(html, doc);
+    doc.body.append(section);
+    return section.children[0];
+  }
+
+  function fact(block, row, label) {
+    return block.children[row].children[1].children.find((p) => p.children[0].textContent === `${label}:`);
+  }
+
+  function setFact(block, row, label, value) {
+    const p = fact(block, row, label);
+    p.replaceChildren(p.children[0], ...(value === null ? [] : [p.ownerDocument.createTextNode(` ${value}`)]));
+  }
+
+  function activate(button) {
+    button.focus();
+    button.dispatch('click');
+  }
+
+  test('all static preview specimens are accepted without touching live page inventory', async () => {
+    assert.equal(examples.length, 4);
+    const expected = ['ready', 'empty', 'unavailable', 'ready'];
+    for (let index = 0; index < examples.length; index += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const block = await raw(index);
+      assert.equal(readCourseOutline(block).status, expected[index]);
+    }
+    assert.equal(PAGE_BLOCKS.length, 12);
+    assert.equal(PAGE_BLOCKS.includes(COURSE_OUTLINE), false);
+    const liveSection = { block: COURSE_OUTLINE, html: examples[0].html };
+    assert.throws(() => parseMockEdsSection(liveSection, environment().doc));
+    assert.throws(() => validateMockLearnerPage({
+      schemaVersion: 2,
+      demoOnly: true,
+      source: 'synthetic-demo',
+      optionalPlan: { schemaVersion: 1, blocks: [COURSE_OUTLINE] },
+      sections: [],
+      omittedSections: [],
+    }));
+  });
+
+  test('exact source titles, bindings, numeric/null evidence and ordering survive reconstruction', async () => {
+    const block = await raw();
+    const data = readCourseOutline(block);
+    assert.equal(data.context.title, 'Demo Program: JavaScript and React Interface Engineering');
+    assert.equal(data.curriculum.title, 'Demo web interface practice curriculum');
+    assert.equal(data.binding.enrollmentId, 'DEMO_USER_001/learningProgram:demo-v2-web');
+    assert.equal(data.context.progressPercent, 57.5);
+    assert.deepEqual(data.curriculum.sections.map((record) => record.order), [1, 2, 3, 4]);
+    const sectionProgress = data.curriculum.sections.map((record) => record.progressPercent);
+    const itemProgress = data.curriculum.sections[1].lessons
+      .map((record) => record.progressPercent);
+    assert.deepEqual(sectionProgress, [100, 35, 0, null]);
+    assert.deepEqual(itemProgress, [20, 70]);
+    assert.equal(data.curriculum.sections[0].lessons[1].progressPercent, null);
+    assert.equal(data.curriculum.sections[0].lessons[1].progressEvidence.unknownReason, 'source_null');
+    assert.equal(data.context.action, null);
+  });
+
+  [
+    ['missing cell', (block) => block.children[1].children[3].remove()],
+    ['extra cell', (block) => block.children[1].append(block.ownerDocument.createElement('div'))],
+    ['wrong cell tag', (block) => { block.children[1].children[3].tagName = 'P'; }],
+    ['H1 header', (block) => { block.querySelector('h2').tagName = 'H1'; }],
+    ['wrong section heading', (block) => { block.querySelector('h3').tagName = 'H4'; }],
+    ['wrong item heading', (block) => { block.querySelector('h4').tagName = 'H3'; }],
+    ['unknown fact', (block) => { fact(block, 0, 'Curriculum title').children[0].textContent = 'Cohort title:'; }],
+    ['missing null', (block) => fact(block, 3, 'Progress (%)').remove()],
+    ['duplicate fact', (block) => {
+      const p = block.ownerDocument.createElement('p');
+      const label = block.ownerDocument.createElement('strong');
+      label.textContent = 'State:';
+      p.append(label, block.ownerDocument.createTextNode(' COMPLETED'));
+      block.children[1].children[1].append(p);
+    }],
+    ['wrong parent', (block) => setFact(block, 2, 'Parent section ID', 'section:synthetic:other')],
+    ['duplicate identity', (block) => setFact(block, 4, 'Section ID', readCourseOutline(block).curriculum.sections[0].id)],
+    ['duplicate order', (block) => setFact(block, 4, 'Order', 1)],
+    ['unknown status', (block) => setFact(block, 1, 'State', 'STARTED')],
+    ['contradictory progress', (block) => setFact(block, 1, 'Progress (%)', 40)],
+    ['null made zero', (block) => setFact(block, 3, 'Progress (%)', 0)],
+    ['invalid numeric', (block) => setFact(block, 1, 'Progress (%)', 'Infinity')],
+    ['wrong learner', (block) => setFact(block, 0, 'Learner ID', 'DEMO_USER_002')],
+    ['cohort alias', (block) => setFact(block, 0, 'Context kind', 'cohort')],
+    ['source version', (block) => setFact(block, 0, 'Source version', 2)],
+    ['unknown children', (block) => setFact(block, 1, 'Lessons available', 'false')],
+    ['extra attributes', (block) => block.querySelector('h4').setAttribute('onclick', 'never-run')],
+    ['style', (block) => block.children[1].setAttribute('style', 'width:9000px')],
+    ['image', (block) => block.children[1].children[2].append(block.ownerDocument.createElement('img'))],
+    ['unapproved action', (block) => {
+      const a = block.ownerDocument.createElement('a');
+      a.setAttribute('href', '/route');
+      a.textContent = 'See courses';
+      block.children[0].children[3].append(a);
+    }],
+  ].forEach(([name, change]) => {
+    test(`Outline rejects ${name} instead of repairing source`, async () => {
+      const block = await raw();
+      change(block);
+      assert.throws(() => readCourseOutline(block));
+    });
+  });
+
+  test('malformed source HTML is rejected while inert, before active reconstruction', async () => {
+    const { doc } = environment();
+    await assert.rejects(parseCourseOutlineEdsSection(examples[0].html.replace('<h3>', '<script>never-run</script><h3>'), doc));
+    await assert.rejects(parseCourseOutlineEdsSection(null, doc));
+    assert.equal(doc.body.children.length, 0);
+  });
+
+  test('encoded markup remains plain content and never becomes executable nodes', async () => {
+    const html = examples[0].html.replace('Demo orientation</h3>', 'Controlled &amp; &lt; &gt; &quot; &#39; text</h3>');
+    const block = await raw(0, html);
+    decorate(block);
+    assert.equal(block.querySelector('h3').textContent, 'Controlled & < > " \' text');
+    assert.equal(block.querySelectorAll('script,em,img,a').length, 0);
+  });
+
+  test('decoration renders real H2/H3/H4 content and collapses known children independently', async () => {
+    const block = await raw();
+    const data = readCourseOutline(block);
+    decorate(block);
+    assert.equal(verifyCourseOutline(block), true);
+    assert.equal(block.querySelector('h2').textContent, data.heading);
+    assert.equal(block.querySelector('.course-outline-curriculum-title').textContent, data.curriculum.title);
+    assert.deepEqual(
+      block.querySelectorAll('h4').map((node) => node.textContent),
+      data.curriculum.sections.flatMap((record) => (
+        (record.lessons || []).map((child) => child.title)
+      )),
+    );
+    const buttons = block.querySelectorAll('.course-outline-toggle');
+    assert.equal(buttons.length, 3);
+    buttons.forEach((button) => {
+      assert.equal(button.type, 'button');
+      assert.equal(button.parentElement.tagName, 'H3');
+      assert.equal(button.getAttribute('aria-expanded'), 'false');
+      const panel = block.ownerDocument.getElementById(button.getAttribute('aria-controls'));
+      assert.equal(panel.hidden, true);
+      assert.equal(panel.querySelectorAll('a,button,input').length, 0);
+    });
+    activate(buttons[0]);
+    activate(buttons[1]);
+    assert.equal(buttons[0].getAttribute('aria-expanded'), 'true');
+    assert.equal(buttons[1].getAttribute('aria-expanded'), 'true');
+    activate(buttons[0]);
+    assert.equal(buttons[0].getAttribute('aria-expanded'), 'false');
+    assert.equal(buttons[1].getAttribute('aria-expanded'), 'true');
+    assert.equal(block.ownerDocument.activeElement, buttons[0]);
+  });
+
+  test('Show more/less reveals only supplied sections, preserving order and expanded state', async () => {
+    const block = await raw();
+    decorate(block);
+    const sections = block.querySelectorAll('.course-outline-section');
+    const more = block.querySelector('.course-outline-more');
+    assert.deepEqual(sections.map((node) => node.hidden), [false, false, false, true]);
+    const toggle = block.querySelector('.course-outline-toggle');
+    activate(toggle);
+    activate(more);
+    assert.equal(more.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(sections.map((node) => node.hidden), [false, false, false, false]);
+    assert.equal(sections[3].querySelector('button'), null);
+    sections[3].querySelector('h3').focus();
+    more.dispatch('click');
+    assert.equal(sections[3].hidden, true);
+    assert.equal(block.ownerDocument.activeElement, more);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  });
+
+  test('collapse restores focus if a controlled descendant would otherwise be hidden', async () => {
+    const block = await raw();
+    decorate(block);
+    const button = block.querySelector('.course-outline-toggle');
+    activate(button);
+    const panel = block.ownerDocument.getElementById(button.getAttribute('aria-controls'));
+    panel.querySelector('h4').focus();
+    button.dispatch('click');
+    assert.equal(panel.hidden, true);
+    assert.equal(block.ownerDocument.activeElement, button);
+    assert.equal(button.listeners.has('keydown'), false);
+  });
+
+  test('header-only previews stay visible and unavailable details do not acquire a fake toggle', async () => {
+    for (let index = 1; index <= 2; index += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const block = await raw(index);
+      decorate(block);
+      assert.equal(verifyCourseOutline(block), true);
+      assert.equal(block.querySelectorAll('h3,h4,button,progress').length, 0);
+      assert.equal(block.hidden, false);
+    }
+    const hr = await raw(3);
+    decorate(hr);
+    activate(hr.querySelector('.course-outline-more'));
+    const unavailable = hr.querySelectorAll('.course-outline-section')[3];
+    assert.equal(unavailable.querySelector('button'), null);
+    assert.ok(unavailable.textContent.includes('Progress unavailable'));
+    assert.ok(unavailable.textContent.includes('Section details unavailable'));
+  });
+
+  test('repeat decoration does not duplicate IDs, nodes, values or event listeners', async () => {
+    const block = await raw();
+    decorate(block);
+    const before = snapshot(block);
+    decorate(block);
+    assert.deepEqual(snapshot(block), before);
+    const other = await raw(3);
+    block.ownerDocument.body.append(other);
+    decorate(other);
+    const ids = [...block.querySelectorAll('[id]'), ...other.querySelectorAll('[id]')].map((node) => node.id);
+    assert.equal(new Set(ids).size, ids.length);
+    const more = block.querySelector('.course-outline-more');
+    activate(more);
+    assert.equal(more.getAttribute('aria-expanded'), 'true');
+  });
+
+  test('invalid decoration logs a scoped diagnostic, clears raw content and leaves neighbors intact', async () => {
+    const block = await raw();
+    const neighbor = block.ownerDocument.createElement('p');
+    neighbor.textContent = 'Unrelated existing block content';
+    block.ownerDocument.body.append(neighbor);
+    setFact(block, 1, 'Progress (%)', 40);
+    const warning = mock.method(console, 'warn', () => undefined);
+    decorate(block);
+    assert.equal(block.dataset.learningState, 'invalid');
+    assert.equal(block.children.length, 1);
+    assert.equal(block.querySelector('[role="alert"]').textContent, 'This supplied course outline is unavailable.');
+    assert.equal(neighbor.textContent, 'Unrelated existing block content');
+    assert.equal(warning.mock.callCount(), 1);
+  });
+
+  test('invalid root attributes cannot retain hidden content, styles or event handlers', async () => {
+    const block = await raw();
+    block.hidden = true;
+    block.setAttribute('style', 'display:none');
+    block.setAttribute('onclick', 'never-run');
+    const warning = mock.method(console, 'warn', () => undefined);
+    decorate(block);
+    assert.equal(block.dataset.learningState, 'invalid');
+    assert.equal(block.hidden, false);
+    assert.equal(block.hasAttribute('style'), false);
+    assert.equal(block.hasAttribute('onclick'), false);
+    assert.equal(block.querySelectorAll('[role="alert"]').length, 1);
+    assert.equal(warning.mock.callCount(), 1);
+  });
+
+  test('preview registers and decorates every backend specimen before announcing readiness', async () => {
+    const { doc } = environment();
+    const main = doc.createElement('main');
+    const intro = doc.createElement('div');
+    const status = doc.createElement('p');
+    status.setAttribute('data-outline-preview-status', '');
+    intro.append(status);
+    main.append(intro);
+    examples.forEach((example) => {
+      const template = doc.createElement('template');
+      template.dataset.outlineExample = example.name;
+      template.innerHTML = example.html;
+      main.append(template);
+    });
+    doc.body.append(main);
+    const css = [];
+    const eds = {
+      loadCSS: async (url) => { css.push(url); },
+      decorateSections(container) {
+        container.children.filter((node) => node.tagName === 'DIV').forEach((section) => {
+          const children = [...section.children];
+          section.replaceChildren();
+          children.forEach((node) => {
+            const wrapper = doc.createElement('div');
+            wrapper.append(node);
+            section.append(wrapper);
+          });
+          section.classList.add('section');
+        });
+      },
+      decorateBlocks(container) {
+        container.querySelectorAll(':scope > div.section > div > div').forEach((block) => {
+          if (!block.classList.contains(COURSE_OUTLINE)) return;
+          block.classList.add('block');
+          block.dataset.blockName = COURSE_OUTLINE;
+          block.dataset.blockStatus = 'initialized';
+        });
+      },
+      loadSections: async () => undefined,
+    };
+    const fetch = mock.method(globalThis, 'fetch', () => { throw new Error('No API requests'); });
+    const assets = await initializePreview(main, {
+      eds, importBlock: async () => ({ default: decorate }),
+    });
+    const blocks = main.querySelectorAll(`.${COURSE_OUTLINE}`);
+    assert.equal(blocks.length, 4);
+    assert.ok(blocks.every((block) => verifyCourseOutline(block)));
+    assert.ok(main.querySelectorAll('[data-outline-example]').every((node) => !node.hidden));
+    assert.equal(main.dataset.outlinePreviewState, 'ready');
+    assert.equal(css.length, 2);
+    assert.equal(await initializePreview(main), assets);
+    assert.equal(css.length, 2);
+    assert.equal(fetch.mock.callCount(), 0);
+  });
+});
+
+describePocSuite('exl-shell.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { test } = pocModule2;
+  const loadExlShell = pocModule8.default;
+  /* eslint-env node */
+
+  const origin = 'https://experienceleague-dev.adobe.com';
+
+  function environment() {
+    const pending = new Map();
+    const view = {
+      hlx: { codeBasePath: '' },
+      setTimeout(callback, milliseconds) {
+        assert.equal(milliseconds, 15000);
+        const handle = {};
+        pending.set(handle, callback);
+        return handle;
+      },
+      clearTimeout(handle) { pending.delete(handle); },
+    };
+    function block(name) {
+      const listeners = new Map();
+      const node = {
+        ownerDocument: { defaultView: view },
+        addEventListener(event, callback, capture) {
+          assert.equal(capture, true);
+          listeners.set(event, callback);
+        },
+        removeEventListener(event, callback, capture) {
+          assert.equal(capture, true);
+          assert.equal(listeners.get(event), callback);
+          listeners.delete(event);
+        },
+        component: null,
+        mount() {
+          this.component = { localName: `exl-${name}`, parentElement: this };
+          return this.component;
+        },
+        emit(target = this.component) { listeners.get(`${name}-loaded`)?.({ target }); },
+        get listenerCount() { return listeners.size; },
+      };
+      return node;
+    }
+    return {
+      view, block, pending, expire: () => [...pending.values()].forEach((callback) => callback()),
+    };
+  }
+
+  test('sequential header/footer loading retains the remote base through delayed component work', async () => {
+    const { view, block, pending } = environment();
+    const header = block('header');
+    const footer = block('footer');
+    const reads = [];
+    let footerStarted = false;
+    const headerReady = loadExlShell(header, {
+      name: 'header',
+      origin,
+      options: { lang: 'en' },
+      importModule: async () => ({
+        default(target, options) {
+          assert.deepEqual(options, { lang: 'en' });
+          target.mount();
+        },
+      }),
+    });
+    const sequence = headerReady.then(() => loadExlShell(footer, {
+      name: 'footer',
+      origin,
+      importModule: async () => ({
+        default(target) {
+          footerStarted = true;
+          target.mount();
+          reads.push(`${view.hlx.codeBasePath}/blocks/footer/exl-footer.css`);
+        },
+      }),
+    }));
+    await Promise.resolve();
+    assert.equal(footerStarted, false);
+    assert.equal(view.hlx.codeBasePath, origin);
+    header.emit();
+    assert.equal(await headerReady, header.component);
+    await Promise.resolve();
+    assert.equal(footerStarted, true);
+    reads.push(`${view.hlx.codeBasePath}/en/global-fragments/footer.plain.html`);
+    assert.equal(view.hlx.codeBasePath, origin);
+    footer.emit();
+    assert.equal(await sequence, footer.component);
+    assert.deepEqual(reads, [
+      `${origin}/blocks/footer/exl-footer.css`,
+      `${origin}/en/global-fragments/footer.plain.html`,
+    ]);
+    assert.equal(view.hlx.codeBasePath, '');
+    assert.equal(header.listenerCount + footer.listenerCount + pending.size, 0);
+  });
+
+  test('a synchronous loaded event is observed and unrelated component events cannot finish loading', async () => {
+    const { view, block } = environment();
+    const header = block('header');
+    let finish;
+    let complete = false;
+    const loading = loadExlShell(header, {
+      name: 'header',
+      origin,
+      importModule: async () => ({
+        default(target) {
+          target.mount();
+          target.emit({ localName: 'exl-header', parentElement: {} });
+          finish = () => target.emit();
+        },
+      }),
+    }).then(() => { complete = true; });
+    await Promise.resolve();
+    assert.equal(complete, false);
+    assert.equal(view.hlx.codeBasePath, origin);
+    finish();
+    await loading;
+    const footer = block('footer');
+    await loadExlShell(footer, {
+      name: 'footer',
+      origin,
+      importModule: async () => ({
+        default(target) { target.mount(); target.emit(); },
+      }),
+    });
+    assert.equal(view.hlx.codeBasePath, '');
+  });
+
+  test('a failed remote decorator restores the original base and releases its listener and timeout', async () => {
+    const { view, block, pending } = environment();
+    view.hlx.codeBasePath = '/original';
+    const footer = block('footer');
+    await assert.rejects(loadExlShell(footer, {
+      name: 'footer',
+      origin,
+      importModule: async () => ({
+        default() { throw new Error('Controlled remote failure'); },
+      }),
+    }), /Controlled remote failure/);
+    assert.equal(view.hlx.codeBasePath, '/original');
+    assert.equal(footer.listenerCount + pending.size, 0);
+  });
+
+  test('an absent remote export fails explicitly instead of pretending the shell loaded', async () => {
+    const { view, block, pending } = environment();
+    await assert.rejects(loadExlShell(block('footer'), {
+      name: 'footer', origin, importModule: async () => ({}),
+    }), /decorator is unavailable/);
+    assert.equal(view.hlx.codeBasePath, '');
+    assert.equal(pending.size, 0);
+  });
+
+  test('a missing lifecycle event is bounded, explicit and restores the local base', async () => {
+    const {
+      view, block, pending, expire,
+    } = environment();
+    const footer = block('footer');
+    const loading = loadExlShell(footer, {
+      name: 'footer',
+      origin,
+      importModule: async () => ({ default(target) { target.mount(); } }),
+    });
+    const rejected = assert.rejects(loading, /loading lifecycle timed out/);
+    await Promise.resolve();
+    expire();
+    await rejected;
+    assert.equal(view.hlx.codeBasePath, '');
+    assert.equal(footer.listenerCount + pending.size, 0);
+  });
+});
+
+describePocSuite('learning-block-assets.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { readFileSync } = pocModule1;
+  const { afterEach } = pocModule2;
+  const { mock } = pocModule2;
+  const { test } = pocModule2;
+  const prepareAuthoredLearningBlocks = pocModule9.default;
+  const { LEARNING_BLOCKS } = pocModule9;
+  const { prepareLearningBlockAssets } = pocModule9;
+  const { prepareEdsBlockAssets } = pocModule10;
+  const { validateMockLearnerPage } = pocModule4;
+  const { validateRawLearningBlock } = pocModule4;
+  const { createDocument } = pocModule7;
+  const { rawBlock } = pocModule7;
+  const { snapshot } = pocModule7;
+  const { validRecords } = pocModule11;
+  const { PERSONALIZED_HERO } = pocModule12;
+  /* eslint-env node */
+
+  afterEach(() => mock.restoreAll());
+
+  function staging(doc = createDocument()) {
+    const main = doc.createElement('main');
+    LEARNING_BLOCKS.forEach((name) => {
+      const section = doc.createElement('div');
+      section.append(rawBlock(name, validRecords(name), doc));
+      main.append(section);
+    });
+    return main;
+  }
+
+  function register(main) {
+    main.children.forEach((section) => {
+      if (section.dataset.sectionStatus) return;
+      section.classList.add('section');
+      section.dataset.sectionStatus = 'initialized';
+      const [block] = section.children;
+      block.dataset.blockName = block.className;
+      block.dataset.blockStatus = 'initialized';
+      block.classList.add('block');
+      const wrapper = main.ownerDocument.createElement('div');
+      wrapper.append(block);
+      section.append(wrapper);
+    });
+  }
+
+  function harness() {
+    const events = [];
+    const calls = new Map();
+    return {
+      events,
+      calls,
+      dependencies: {
+        decorateMain: register,
+        eds: {
+          async loadCSS(href) { events.push({ type: 'css', href }); },
+          async loadSection(section) {
+            assert.ok(section.querySelectorAll('div.block').every((block) => block.dataset.blockStatus === 'loaded'));
+            section.dataset.sectionStatus = 'loaded';
+          },
+        },
+        async importBlock(name) {
+          events.push({ type: 'js', name });
+          const module = await import(`../blocks/${name}/${name}.js`);
+          return {
+            default(block) {
+              calls.set(block, (calls.get(block) || 0) + 1);
+              return module.default(block);
+            },
+          };
+        },
+      },
+    };
+  }
+
+  test('all eight local decorators and nine CSS files finish before shell startup', async () => {
+    const state = harness();
+    await prepareLearningBlockAssets(state.dependencies);
+    state.events.push({ type: 'shell' });
+    assert.equal(state.events[0].type, 'css');
+    assert.ok(state.events[0].href.endsWith('/styles/learning-blocks.css'));
+    const css = state.events.filter((event) => event.type === 'css').map((event) => event.href);
+    assert.equal(css.length, 9);
+    assert.equal(new Set(css).size, 9);
+    assert.deepEqual(state.events.filter((event) => event.type === 'js').map((event) => event.name).sort(), [...LEARNING_BLOCKS].sort());
+    assert.equal(state.events.at(-1).type, 'shell');
+  });
+
+  test('retained decorators handle all eight after codeBasePath mutation, with exact-once section loading', async () => {
+    const state = harness();
+    const assets = await prepareLearningBlockAssets(state.dependencies);
+    const oldWindow = globalThis.window;
+    globalThis.window = { hlx: { codeBasePath: 'https://shell.invalid' } };
+    try {
+      const main = staging();
+      await assets.decorate(main);
+      const first = snapshot(main);
+      await assets.decorate(main);
+      assert.deepEqual(snapshot(main), first);
+      assert.equal(state.calls.size, 8);
+      assert.ok([...state.calls.values()].every((count) => count === 1));
+      assert.ok(main.querySelectorAll('div.block').every((block) => block.dataset.learningState === 'ready'));
+      assert.ok(main.children.every((section) => section.dataset.sectionStatus === 'loaded'));
+      assert.equal(state.events.filter((event) => event.type === 'js').length, 8);
+      assert.equal(state.events.filter((event) => event.type === 'css').length, 9);
+    } finally {
+      globalThis.window = oldWindow;
+    }
+  });
+
+  test('authored startup leaves unrelated existing blocks to the normal EDS lifecycle', async () => {
+    const state = harness();
+    const main = staging();
+    register(main);
+    const legacy = main.ownerDocument.createElement('div');
+    legacy.className = 'cards block';
+    legacy.dataset.blockName = 'cards';
+    legacy.dataset.blockStatus = 'initialized';
+    main.children[0].children[0].append(legacy);
+    await prepareAuthoredLearningBlocks(main, state.dependencies);
+    assert.equal(legacy.dataset.blockStatus, 'initialized');
+    assert.equal(state.calls.size, 8);
+    assert.equal(main.children[0].dataset.sectionStatus, 'initialized');
+  });
+
+  test('a normal page with no new authored block requests no new block CSS or decorators', async () => {
+    const state = harness();
+    const main = createDocument().createElement('main');
+    const legacy = main.ownerDocument.createElement('div');
+    legacy.className = 'pl-todays-plan';
+    main.append(legacy);
+    assert.equal(await prepareAuthoredLearningBlocks(main, state.dependencies), null);
+    assert.deepEqual(state.events, []);
+  });
+
+  test('a generic loaded marker cannot disguise malformed new block output', async () => {
+    const state = harness();
+    const main = staging();
+    main.children[0].querySelector('h3').textContent = '';
+    const assets = await prepareLearningBlockAssets(state.dependencies);
+    mock.method(console, 'warn', () => undefined);
+    await assert.rejects(assets.decorate(main), /decoration did not complete/);
+    const [block] = main.querySelectorAll('div.block');
+    assert.equal(block.dataset.learningState, 'invalid');
+    assert.notEqual(block.dataset.blockStatus, 'loaded');
+  });
+
+  test('malformed authored content stays an explicit per-block error without blocking valid neighbors', async () => {
+    const state = harness();
+    const main = staging();
+    register(main);
+    main.children[0].querySelector('h3').textContent = '';
+    mock.method(console, 'warn', () => undefined);
+    const assets = await prepareAuthoredLearningBlocks(main, state.dependencies);
+    const blocks = main.querySelectorAll('div.block');
+    assert.equal(blocks.filter((block) => block.dataset.learningState === 'invalid').length, 1);
+    assert.equal(blocks.filter((block) => block.dataset.learningState === 'ready').length, 7);
+    assert.ok(blocks.every((block) => block.dataset.blockStatus === 'loaded'));
+    await assert.rejects(assets.decorate(main), /decoration did not complete/);
+  });
+
+  test('a failed shared stylesheet rejects preparation before any new decorator can run', async () => {
+    const state = harness();
+    state.dependencies.eds.loadCSS = async () => { throw new Error('Controlled CSS failure'); };
+    await assert.rejects(prepareLearningBlockAssets(state.dependencies), /Controlled CSS failure/);
+    assert.equal(state.events.filter((event) => event.type === 'js').length, 0);
+  });
+
+  test('uncontrolled or duplicated asset names are rejected before I/O', async () => {
+    const state = harness();
+    await assert.rejects(prepareEdsBlockAssets(['../other'], 'styles/learning-blocks.css', state.dependencies), /Invalid local EDS/);
+    await assert.rejects(prepareEdsBlockAssets(['cards', 'cards'], 'styles/learning-blocks.css', state.dependencies), /Invalid local EDS/);
+    assert.deepEqual(state.events, []);
+  });
+
+  LEARNING_BLOCKS.forEach((name) => {
+    test(`the API validates ${name} metadata but still rejects malformed raw content`, () => {
+      assert.doesNotThrow(() => validateMockLearnerPage({
+        schemaVersion: 2,
+        demoOnly: true,
+        source: 'synthetic-demo',
+        optionalPlan: { schemaVersion: 1, blocks: [name] },
+        sections: [
+          { planIndex: 0, block: PERSONALIZED_HERO, html: 'Controlled mandatory section, not parsed in this envelope test' },
+          { planIndex: 1, block: name, html: `<div><div class="${name}"></div></div>` },
+        ],
+        omittedSections: [],
+      }));
+      const malformed = createDocument().createElement('div');
+      malformed.className = name;
+      assert.throws(() => validateRawLearningBlock(malformed, name));
+    });
+  });
+
+  test('actual authoring aggregates register all definitions, models and filters without dangling references', () => {
+    const read = (file) => JSON.parse(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+    const definitions = read('component-definition.json').groups.flatMap((group) => group.components);
+    const models = read('component-models.json');
+    const filters = read('component-filters.json');
+    [definitions, models, filters].forEach((items) => {
+      assert.equal(new Set(items.map((item) => item.id)).size, items.length);
+    });
+    LEARNING_BLOCKS.forEach((name) => {
+      const source = read(`blocks/${name}/_${name}.json`);
+      source.definitions.forEach((item) => {
+        assert.deepEqual(definitions.find((row) => row.id === item.id), item);
+      });
+      source.models.forEach((item) => {
+        assert.deepEqual(models.find((row) => row.id === item.id), item);
+      });
+      source.filters.forEach((item) => {
+        assert.deepEqual(filters.find((row) => row.id === item.id), item);
+      });
+      assert.ok(filters.find((item) => item.id === 'section').components.includes(name));
+    });
+    const intro = models.find((item) => item.id === 'learning-intro');
+    assert.ok(intro.fields.every((field) => field.name.startsWith('intro_')));
+    assert.deepEqual(intro.fields.find((field) => field.name === 'intro_headingType').options.map((option) => option.value), ['h2']);
+  });
+});
+
+describePocSuite('learning-blocks.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { readFileSync } = pocModule1;
+  const { afterEach } = pocModule2;
+  const { mock } = pocModule2;
+  const { test } = pocModule2;
+  const spotlight = pocModule13.default;
+  const stats = pocModule14.default;
+  const continued = pocModule15.default;
+  const recommended = pocModule16.default;
+  const path = pocModule17.default;
+  const skills = pocModule18.default;
+  const categories = pocModule19.default;
+  const achievements = pocModule20.default;
+  const { LEARNING_BLOCKS } = pocModule9;
+  const { LEARNING_CELLS } = pocModule21;
+  const { course } = pocModule11;
+  const { program } = pocModule11;
+  const { validRecords } = pocModule11;
+  const { minimalRecords } = pocModule11;
+  const { createDocument } = pocModule7;
+  const { fixtureCell } = pocModule7;
+  const { rawBlock } = pocModule7;
+  const { snapshot } = pocModule7;
+  /* eslint-env node */
+
+  const decorators = {
+    'learning-spotlight': spotlight,
+    'learning-stats': stats,
+    'continue-learning': continued,
+    'recommended-learning': recommended,
+    'learning-path': path,
+    'skills-development': skills,
+    'explore-categories': categories,
+    achievements,
+  };
+  afterEach(() => mock.restoreAll());
+
+  function decorate(name, records = validRecords(name)) {
+    const block = rawBlock(name, records);
+    decorators[name](block);
+    return block;
+  }
+
+  function invalid(name, records) {
+    const warning = mock.method(console, 'warn', () => undefined);
+    const block = decorate(name, records);
+    assert.equal(block.dataset.learningState, 'invalid');
+    assert.equal(block.querySelectorAll('[role="alert"]').length, 1);
+    assert.equal(block.querySelectorAll('[data-learning-item]').length, 0);
+    assert.ok(warning.mock.calls.length);
+    return block;
+  }
+
+  LEARNING_BLOCKS.forEach((name) => {
+    test(`${name}: supplied items decorate with a labeled region and semantic content`, () => {
+      const block = decorate(name);
+      assert.equal(block.dataset.learningState, 'ready');
+      assert.equal(block.hidden, false);
+      assert.equal(block.getAttribute('role'), 'region');
+      assert.equal(block.querySelectorAll('h2').length, 1);
+      assert.equal(block.querySelector('h2').id, block.getAttribute('aria-labelledby'));
+      assert.equal(block.querySelectorAll('[data-learning-item]').length, validRecords(name).length);
+      assert.equal(block.querySelectorAll('h1').length, 0);
+    });
+
+    test(`${name}: repeated decoration neither duplicates output nor adds listeners`, () => {
+      const block = decorate(name);
+      const first = snapshot(block);
+      decorators[name](block);
+      assert.deepEqual(snapshot(block), first);
+    });
+
+    test(`${name}: omitted optional fields produce no invented images, URLs or dates`, () => {
+      const block = decorate(name, minimalRecords(name));
+      assert.equal(block.dataset.learningState, 'ready');
+      assert.equal(block.querySelectorAll('img').length, 0);
+      assert.equal(block.querySelectorAll('a').length, 0);
+      assert.equal(block.querySelectorAll('time').length, 0);
+      assert.doesNotMatch(block.textContent, /undefined|NaN|Beginner|Welcome/);
+    });
+
+    test(`${name}: true empty content is hidden without sample learning data`, () => {
+      [rawBlock(name, []), createDocument().createElement('div')].forEach((block) => {
+        decorators[name](block);
+        assert.equal(block.dataset.learningState, 'empty');
+        assert.equal(block.hidden, true);
+        assert.equal(block.children.length, 0);
+      });
+    });
+
+    test(`${name}: extra authoring cells are rejected locally rather than silently discarded`, () => {
+      const warning = mock.method(console, 'warn', () => undefined);
+      const block = rawBlock(name, validRecords(name));
+      block.children[1].append(fixtureCell(block.ownerDocument, 'Unexpected field'));
+      assert.doesNotThrow(() => decorators[name](block));
+      assert.equal(block.dataset.learningState, 'invalid');
+      assert.ok(warning.mock.calls.length);
+    });
+
+    test(`${name}: authoring definition, item order and field collapse match the DOM contract`, () => {
+      const model = JSON.parse(readFileSync(new URL(`../blocks/${name}/_${name}.json`, import.meta.url)));
+      const definition = model.definitions.find((item) => item.id === name).plugins.xwalk.page;
+      assert.equal(definition.resourceType, 'core/franklin/components/block/v1/block');
+      assert.equal(definition.template.model, 'learning-intro');
+      assert.deepEqual(model.filters[0].components, [`${name}-item`]);
+      const { fields } = model.models[0];
+      const names = new Set(fields.map((field) => field.name));
+      const collapsed = fields.map((field) => field.name)
+        .filter((field) => !['Alt', 'Text', 'Title', 'Type', 'MimeType'].some((suffix) => field.endsWith(suffix) && names.has(field.slice(0, -suffix.length))));
+      const physical = [...new Set(collapsed.map((field) => field.split('_')[0]))];
+      assert.ok(physical.length <= 4);
+      assert.deepEqual(physical, LEARNING_CELLS[name]);
+    });
+  });
+
+  test('Spotlight preserves program identity and rejects multiple featured records', () => {
+    const block = decorate('learning-spotlight', [program]);
+    assert.match(block.textContent, /Learning program/);
+    assert.equal(block.querySelector('[data-learning-item]').dataset.loId, program.loId);
+    invalid('learning-spotlight', [course, program]);
+  });
+
+  test('stats preserve explicit zero, fractional recorded hours and unavailable as distinct values', () => {
+    const block = decorate('learning-stats');
+    assert.equal(block.querySelector('[data-metric="completed-programs"]').querySelector('dd').textContent, '0');
+    assert.equal(block.querySelector('[data-metric="active-programs"]').querySelector('dd').textContent, 'Unavailable');
+    assert.equal(block.querySelector('[data-metric="recorded-learning-hours"]').querySelector('dd').textContent, '5.83');
+    assert.equal(block.querySelectorAll('progress').length, 0);
+  });
+
+  ['NaN', 'Infinity', '-1', 'null', 'true', '2.5'].forEach((value) => {
+    test(`stats reject invalid count ${value} rather than repairing it`, () => {
+      invalid('learning-stats', [{ metric: 'enrolled-courses', label: 'Enrolled courses', value }]);
+    });
+  });
+
+  test('stats reject unsupported or duplicated metric domains', () => {
+    invalid('learning-stats', [{ metric: 'inferred-skills', label: 'Skills', value: 3 }]);
+    const [record] = validRecords('learning-stats');
+    invalid('learning-stats', [record, record]);
+  });
+
+  [
+    { state: 'ENROLLED', progressPercent: 0 },
+    { state: 'COMPLETED', progressPercent: 100 },
+    { state: 'STARTED', progressPercent: 0 },
+    { state: 'STARTED', progressPercent: 100 },
+    { state: 'STARTED', progressPercent: null },
+    { state: 'STARTED', progressPercent: -4 },
+    { state: 'STARTED', progressPercent: 'Infinity' },
+    { loId: program.loId },
+  ].forEach((change) => {
+    test(`Continue Learning rejects incompatible source ${JSON.stringify(change)}`, () => {
+      invalid('continue-learning', [{ ...course, ...change }]);
+    });
+  });
+
+  test('course progress is exact, named, not rounded and never inferred from title metadata', () => {
+    const block = decorate('continue-learning', [{ ...course, progressPercent: '40.125' }]);
+    const progress = block.querySelector('progress');
+    assert.equal(progress.getAttribute('value'), '40.125');
+    assert.equal(progress.getAttribute('max'), '100');
+    assert.equal(progress.getAttribute('aria-label'), `Learning progress for ${course.title}`);
+    assert.match(block.textContent, /40\.125% complete/);
+    const legacy = decorate('continue-learning', [validRecords('continue-learning')[1]]);
+    assert.equal(legacy.querySelectorAll('.learning-meta').length, 0);
+    assert.match(legacy.textContent, /In progress/);
+  });
+
+  test('recommendations preserve source order, exact course/program types, reason and skills only when supplied', () => {
+    const items = validRecords('recommended-learning');
+    const block = decorate('recommended-learning', items);
+    assert.deepEqual(block.querySelectorAll('h3').map((node) => node.textContent), items.map((item) => item.title));
+    assert.match(block.textContent, /Learning program/);
+    assert.match(block.textContent, /Explicit contract-test selection/);
+    assert.match(block.textContent, /React components/);
+    assert.equal(block.querySelectorAll('progress').length, 0);
+    const minimal = decorate('recommended-learning', minimalRecords('recommended-learning'));
+    assert.doesNotMatch(minimal.textContent, /Recommendation context|recommended because|Enrolled/);
+  });
+
+  test('course/program ID prefixes are not reinterpreted', () => {
+    invalid('recommended-learning', [{ ...course, loId: program.loId }]);
+    invalid('learning-spotlight', [{ ...program, loId: course.loId }]);
+  });
+
+  ['#preview-target', '/learning-blocks#preview-target', './learning-blocks#preview-target', 'http://localhost:3000/learning-blocks#preview-target'].forEach((href) => {
+    test(`navigation keeps the supplied valid destination ${href}`, () => {
+      const block = decorate('recommended-learning', [{ ...course, action: { href, label: 'View supplied learning' } }]);
+      const anchor = block.querySelector('a');
+      assert.equal(anchor.getAttribute('href'), href);
+      assert.equal(anchor.getAttribute('aria-label'), `View supplied learning: ${course.title}`);
+    });
+  });
+
+  // eslint-disable-next-line no-script-url -- Deliberately invalid fixture, never executed.
+  ['#', '', 'javascript:alert(1)', 'data:text/html,test', '//external.test/course', 'https://external.test/course', 'http://user:pass@localhost:3000/course', '/bad\\path'].forEach((href) => {
+    test(`unsafe or placeholder navigation is rejected (${href || 'empty'})`, () => {
+      invalid('recommended-learning', [{ ...course, action: { href, label: 'View supplied learning' } }]);
+    });
+  });
+
+  test('a bare destination or missing action label does not become an invented CTA', () => {
+    invalid('recommended-learning', [{ ...course, action: { href: '/learning-blocks', label: '/learning-blocks' } }]);
+    invalid('recommended-learning', [{ ...course, action: { href: '/learning-blocks', label: '' } }]);
+  });
+
+  test('path sequence stays supplied even when nonalphabetical and overall progress is not averaged', () => {
+    const records = validRecords('learning-path');
+    const block = decorate('learning-path', [{ ...records[0], progressPercent: '17.125' }, records[4], records[1]]);
+    assert.deepEqual(
+      block.querySelector('ol').querySelectorAll('h3').map((node) => node.textContent),
+      [records[4].title, records[1].title],
+    );
+    assert.equal(block.querySelector('.learning-path-summary').querySelector('progress').getAttribute('value'), '17.125');
+    assert.doesNotMatch(block.textContent, /Locked|Supplied prerequisites/);
+  });
+
+  test('path keeps explicit enrolled zero, completed, unavailable, locked and missing progress distinct', () => {
+    const items = [
+      {
+        kind: 'course', loId: course.loId, title: course.title, state: 'ENROLLED', progressPercent: 0,
+      },
+      {
+        kind: 'course', loId: 'course:demo-v2-web-dom-events', title: 'Demo: DOM Events and Interface State', state: 'COMPLETED',
+      },
+      { kind: 'module', title: 'Supplied module contract fixture', state: 'UNAVAILABLE' },
+      { kind: 'milestone', title: 'Explicit milestone contract fixture', access: 'LOCKED' },
+    ];
+    const block = decorate('learning-path', items);
+    assert.equal(block.querySelectorAll('progress').length, 1);
+    assert.equal(block.querySelector('progress').getAttribute('value'), '0');
+    ['Enrolled (not started)', 'Completed', 'Unavailable', 'Locked', 'Milestone', 'Progress unavailable'].forEach((label) => assert.ok(block.textContent.includes(label)));
+    assert.equal(block.querySelectorAll('a').length, 0);
+    assert.doesNotMatch(block.textContent, /100%/);
+  });
+
+  test('path rejects contradictory states, misplaced summaries and invented catalog milestone IDs', () => {
+    const [summary, step] = validRecords('learning-path');
+    invalid('learning-path', [summary, { ...step, state: 'STARTED', progressPercent: 100 }]);
+    invalid('learning-path', [step, summary]);
+    invalid('learning-path', [summary, summary, step]);
+    invalid('learning-path', [{ ...step, kind: 'milestone' }]);
+    invalid('learning-path', [{ ...step, access: 'LOCKED', action: { href: '#preview-target', label: 'Resume' } }]);
+  });
+
+  test('a program summary without actual steps is empty, not an invented path', () => {
+    const block = decorate('learning-path', [validRecords('learning-path')[0]]);
+    assert.equal(block.dataset.learningState, 'empty');
+    assert.equal(block.querySelectorAll('progress').length, 0);
+  });
+
+  test('skills distinguish declarations/interests/targets/assessments and keep null unassessed', () => {
+    const block = decorate('skills-development');
+    ['Declared skill', 'Learning interest', 'Learning target', 'Assessment-backed practice', 'Not assessed', 'Applied practice'].forEach((label) => assert.ok(block.textContent.includes(label)));
+    assert.equal(block.querySelectorAll('meter').length, 1);
+    assert.equal(block.querySelectorAll('progress').length, 0);
+    assert.match(block.textContent, /not an official qualification/);
+    assert.equal(block.querySelector('time').getAttribute('datetime'), '2026-10-17T18:00:00.000Z');
+  });
+
+  test('skills keep explicit zero assessment and the supplied label without scoring or mapping', () => {
+    const [record] = validRecords('skills-development');
+    const block = decorate('skills-development', [{ ...record, score: 0, practiceLabel: 'Supplied practice label' }]);
+    assert.equal(block.querySelector('meter').getAttribute('value'), '0');
+    assert.match(block.textContent, /0 \/ 100/);
+    assert.match(block.textContent, /Supplied practice label/);
+    assert.doesNotMatch(block.textContent, /Foundation practice|Advanced practice/);
+  });
+
+  test('completion evidence never creates proficiency and unavailable assessments have no meter', () => {
+    ['COURSE_COMPLETION', 'ASSESSMENT'].forEach((evidence) => {
+      const block = decorate('skills-development', [{ skill: 'React components', evidence }]);
+      assert.equal(block.querySelectorAll('meter').length, 0);
+      assert.match(block.textContent, evidence === 'ASSESSMENT' ? /Assessment unavailable/ : /Not assessed/);
+    });
+  });
+
+  [
+    { scoreScale: '' }, { practiceLabel: '' }, { assessedAt: '2026-02-31' },
+    { score: 101 }, { score: -1 }, { provenance: 'official-exam' }, { evidence: ['GOAL'] },
+  ].forEach((change) => {
+    test(`skills reject partial, unsupported or invalid evidence ${JSON.stringify(change)}`, () => {
+      invalid('skills-development', [{ ...validRecords('skills-development')[0], ...change }]);
+    });
+  });
+
+  test('categories accept exactly the supplied taxonomy/counts and do not invent navigation or images', () => {
+    const block = decorate('explore-categories');
+    assert.equal(block.querySelectorAll('h3').length, 7);
+    assert.equal(block.querySelectorAll('a').length, 0);
+    assert.equal(block.querySelectorAll('img').length, 0);
+    assert.match(block.textContent, /70 courses/);
+    const missing = decorate('explore-categories', [{ category: 'Technology' }]);
+    assert.doesNotMatch(missing.textContent, /courses/);
+    const zero = decorate('explore-categories', [{ category: 'Technology', courseCount: 0 }]);
+    assert.match(zero.textContent, /0 courses/);
+    invalid('explore-categories', [{ category: 'Uncategorized' }]);
+    invalid('explore-categories', [{ category: 'Technology' }, { category: 'Technology' }]);
+  });
+
+  test('achievements render only explicit awards, exact dates and nonofficial internal certificate evidence', () => {
+    const block = decorate('achievements');
+    assert.equal(block.querySelectorAll('article').length, 2);
+    assert.equal(block.querySelectorAll('time').length, 2);
+    assert.equal(block.querySelector('time').textContent, 'Awarded Sep 12, 2026');
+    assert.match(block.textContent, /Not an official credential/);
+    assert.match(block.textContent, /Certificate unavailable/);
+    assert.match(block.textContent, /certificate:DEMO_USER_004:python-sequence/);
+    assert.equal(block.querySelectorAll('a').length, 0);
+    assert.doesNotMatch(block.textContent, /Download/);
+  });
+
+  test('unsupported certificate claims, missing internal evidence and noncompleted award relations are invalid', () => {
+    const [record, internal] = validRecords('achievements');
+    invalid('achievements', [{ ...record, state: 'STARTED' }]);
+    invalid('achievements', [{ ...record, type: 'PROGRAM_COMPLETION' }]);
+    invalid('achievements', [{ ...record, certificateStatus: 'OFFICIAL_CERTIFICATE' }]);
+    invalid('achievements', [{ ...internal, certificateId: '' }]);
+    invalid('achievements', [{ ...record, awardedAt: '2026-02-30' }]);
+  });
+
+  test('supplied local image/alt are retained and image failure removes media, not learning text', () => {
+    const block = decorate('learning-spotlight', [{ ...course, image: { src: '/icons/search.svg', alt: 'Existing local asset used only for the media contract test' } }]);
+    const image = block.querySelector('img');
+    assert.equal(image.getAttribute('src'), '/icons/search.svg');
+    assert.match(image.getAttribute('alt'), /media contract test/);
+    assert.equal(image.getAttribute('loading'), 'lazy');
+    mock.method(console, 'warn', () => undefined);
+    image.dispatch('error');
+    assert.equal(block.querySelectorAll('figure').length, 0);
+    assert.equal(block.querySelector('article').classList.contains('learning-has-media'), false);
+    assert.match(block.textContent, /Demo: React Component Composition/);
+  });
+
+  test('external image sources and missing alternatives do not produce replacement artwork', () => {
+    invalid('recommended-learning', [{ ...course, image: { src: 'https://external.test/image.png', alt: 'Unapproved' } }]);
+    invalid('recommended-learning', [{ ...course, image: { src: '/icons/search.svg' } }]);
+  });
+
+  test('unsafe heading/field markup fails closed without affecting a neighboring block', () => {
+    const doc = createDocument();
+    const good = rawBlock('learning-stats', validRecords('learning-stats'), doc);
+    const bad = rawBlock('continue-learning', [course], doc);
+    const script = doc.createElement('script');
+    script.textContent = 'unsafe fixture';
+    bad.children[1].children[1].append(script);
+    mock.method(console, 'warn', () => undefined);
+    continued(bad);
+    stats(good);
+    assert.equal(bad.dataset.learningState, 'invalid');
+    assert.equal(bad.querySelectorAll('script').length, 0);
+    assert.equal(good.dataset.learningState, 'ready');
+    const unsafe = rawBlock('learning-spotlight', [course], doc);
+    unsafe.querySelector('h2').setAttribute('onclick', 'unsafe fixture');
+    spotlight(unsafe);
+    assert.equal(unsafe.dataset.learningState, 'invalid');
+  });
+
+  test('row and field instrumentation move to corresponding semantic content without page bootstrap', () => {
+    const block = rawBlock('continue-learning', [course]);
+    const row = block.children[1];
+    row.setAttribute('data-aue-resource', 'urn:fixture:course');
+    row.children[0].querySelector('h3').setAttribute('data-aue-prop', 'content_title');
+    continued(block);
+    assert.equal(block.querySelector('article').getAttribute('data-aue-resource'), 'urn:fixture:course');
+    assert.equal(block.querySelector('h3').getAttribute('data-aue-prop'), 'content_title');
+  });
+
+  test('recorded hours preserve null as unavailable, independently from explicit zero', () => {
+    [null, 0].forEach((value) => {
+      const block = decorate('learning-stats', [{ metric: 'recorded-learning-hours', label: 'Recorded learning hours', value }]);
+      assert.equal(block.querySelector('dd').textContent, value === null ? 'Unavailable' : '0');
+    });
+  });
+
+  test('repeated blocks use distinct accessible heading IDs without colliding with existing content', () => {
+    const doc = createDocument();
+    const first = rawBlock('learning-spotlight', [course], doc);
+    doc.body.append(first);
+    spotlight(first);
+    const { id } = first.querySelector('h2');
+    const collision = doc.createElement('p');
+    collision.id = `learning-heading-${Number(id.split('-').at(-1)) + 1}`;
+    doc.body.append(collision);
+    const second = rawBlock('learning-spotlight', [course], doc);
+    doc.body.append(second);
+    spotlight(second);
+    assert.notEqual(second.querySelector('h2').id, id);
+    assert.notEqual(second.querySelector('h2').id, collision.id);
+  });
+
+  test('supplied related-learning lists render while duplicate fact labels are invalid', () => {
+    const doc = createDocument();
+    const list = doc.createElement('ul');
+    const item = doc.createElement('li');
+    item.textContent = course.title;
+    list.append(item);
+    const block = rawBlock('skills-development', [{ skill: 'React components', evidence: ['GOAL'], related: list }], doc);
+    skills(block);
+    assert.equal(block.dataset.learningState, 'ready');
+    assert.match(block.textContent, /Demo: React Component Composition/);
+    invalid('recommended-learning', [{ ...course, skills: ['React components', 'React components'] }]);
+  });
+
+  test('nonempty loose block text is malformed rather than a fabricated empty success', () => {
+    const doc = createDocument();
+    const block = doc.createElement('div');
+    block.textContent = 'Malformed authoring fixture';
+    mock.method(console, 'warn', () => undefined);
+    spotlight(block);
+    assert.equal(block.dataset.learningState, 'invalid');
+  });
+
+  test('named facts do not depend on paragraph order and reject unknown or duplicated keys', () => {
+    const ordered = rawBlock('continue-learning', [course]);
+    const facts = ordered.children[1].children[1];
+    facts.replaceChildren(...[...facts.children].reverse());
+    continued(ordered);
+    assert.equal(ordered.dataset.learningState, 'ready');
+    assert.equal(ordered.querySelector('progress').getAttribute('value'), '45');
+    mock.method(console, 'warn', () => undefined);
+    ['Unknown field:', 'State:'].forEach((key) => {
+      const block = rawBlock('continue-learning', [course]);
+      const paragraph = block.ownerDocument.createElement('p');
+      const label = block.ownerDocument.createElement('strong');
+      label.textContent = key;
+      paragraph.append(label, block.ownerDocument.createTextNode(' STARTED'));
+      block.children[1].children[1].append(paragraph);
+      continued(block);
+      assert.equal(block.dataset.learningState, 'invalid');
+    });
+  });
+});
+
+describePocSuite('mock-for-you.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { test } = pocModule2;
+  const initMockForYou = pocModule22.default;
+  /* eslint-env node */
+
+  class Element {
+    constructor(tag) {
+      this.tag = tag;
+      this.tagName = tag.toUpperCase();
+      this.nodeType = 1;
+      this.children = [];
+      this.textContent = '';
+      this.attributes = [];
+      if (tag === 'template') this.content = { childNodes: [] };
+    }
+
+    set innerHTML(html) {
+      if (html === 'course-template') {
+        const section = new Element('section');
+        const card = new Element('article');
+        const title = new Element('h4');
+        title.append({ nodeType: 3, textContent: 'AEM' });
+        const description = new Element('p');
+        description.append({ nodeType: 3, textContent: 'Learning content' });
+        card.append(title, description);
+        section.append(card);
+        this.content.childNodes = [section];
+        return;
+      }
+      const tag = html.startsWith('<script') ? 'script' : 'h2';
+      const node = new Element(tag);
+      if (tag === 'h2') node.append({ nodeType: 3, textContent: '<script>For you</script>' });
+      this.content.childNodes = [node];
+    }
+
+    get childNodes() {
+      return this.children;
+    }
+
+    append(...children) {
+      this.children.push(...children);
+    }
+
+    replaceChildren(...children) {
+      this.children = children;
+    }
+
+    setAttribute(name, value) {
+      this.attributes.push({ name, value });
+    }
+
+    hasAttribute(name) {
+      return this.attributes.some((attribute) => attribute.name === name);
+    }
+
+    getAttribute(name) {
+      return this.attributes.find((attribute) => attribute.name === name)?.value;
+    }
+  }
+
+  test('mock page renders persona sections without search controls', async () => {
+    const originalDocument = globalThis.document;
+    const originalFetch = globalThis.fetch;
+    const originalWindow = globalThis.window;
+    const calls = [];
+    globalThis.window = { location: { search: '?mockForYou=1' }, addEventListener() {} };
+    globalThis.document = {
+      createElement: (tag) => new Element(tag),
+      createDocumentFragment: () => new Element('fragment'),
+      createTextNode: (text) => ({ nodeType: 3, textContent: text }),
+    };
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, options });
+      const data = options.method === 'POST'
+        ? [
+          {
+            type: 'section', index: 0, html: '<h2>&lt;script&gt;For you&lt;/script&gt;</h2>',
+          },
+          {
+            type: 'section',
+            index: 1,
+            html: 'course-template',
+          },
+          { type: 'done' },
+        ]
+        : { personas: [{ id: 'developer', label: 'Developer' }] };
+      return { ok: true, json: async () => data };
+    };
+    try {
+      const main = new Element('main');
+      initMockForYou(main);
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+      const section = main.children[0];
+      const result = section.children[4];
+      assert.equal(calls.length, 2);
+      assert.equal(JSON.parse(calls[1].options.body).personaId, 'developer');
+      assert.equal(JSON.parse(calls[1].options.body).query, '');
+      assert.equal(section.children[2].textContent, 'Demo learner: Developer');
+      assert.equal(section.children.some((child) => child.tag === 'form'), false);
+      assert.equal(result.children[0].children[0].children[0].textContent, '<script>For you</script>');
+      const card = result.children[0].children[1].children[0];
+      assert.equal(card.children[0].children[0].textContent, 'AEM');
+      assert.equal(card.children[1].children[0].textContent, 'Learning content');
+    } finally {
+      globalThis.document = originalDocument;
+      globalThis.fetch = originalFetch;
+      globalThis.window = originalWindow;
+    }
+  });
+
+  test('URL persona controls generation and invalid values do not fall back', async () => {
+    const originalDocument = globalThis.document;
+    const originalFetch = globalThis.fetch;
+    const originalWindow = globalThis.window;
+    const listeners = {};
+    const calls = [];
+    globalThis.window = {
+      location: { search: '?mockForYou=1&persona=business' },
+      addEventListener: (name, callback) => { listeners[name] = callback; },
+    };
+    globalThis.document = {
+      createElement: (tag) => new Element(tag),
+      createDocumentFragment: () => new Element('fragment'),
+      createTextNode: (text) => ({ nodeType: 3, textContent: text }),
+    };
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, options });
+      const data = options.method === 'POST'
+        ? [{ type: 'section', index: 0, html: '<h2>For you</h2>' }]
+        : {
+          personas: [
+            { id: 'developer', label: 'Developer' },
+            { id: 'business', label: 'Business' },
+          ],
+        };
+      return { ok: true, json: async () => data };
+    };
+    try {
+      const main = new Element('main');
+      initMockForYou(main);
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+      const section = main.children[0];
+      assert.equal(JSON.parse(calls[1].options.body).personaId, 'business');
+      assert.equal(section.children[2].textContent, 'Demo learner: Business');
+
+      globalThis.window.location.search = '?mockForYou=1&persona=invalid';
+      listeners.popstate();
+      assert.equal(calls.length, 2);
+      assert.match(section.children[3].textContent, /Unknown demo persona/);
+      assert.equal(section.children[4].children.length, 0);
+
+      globalThis.window.location.search = '?mockForYou=1&persona=developer';
+      listeners.popstate();
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+      assert.equal(JSON.parse(calls[2].options.body).personaId, 'developer');
+      assert.equal(section.children[2].textContent, 'Demo learner: Developer');
+    } finally {
+      globalThis.document = originalDocument;
+      globalThis.fetch = originalFetch;
+      globalThis.window = originalWindow;
+    }
+  });
+
+  test('mock page rejects an unsupported HTML section', async () => {
+    const originalDocument = globalThis.document;
+    const originalFetch = globalThis.fetch;
+    const originalWindow = globalThis.window;
+    globalThis.window = { location: { search: '?mockForYou=1' }, addEventListener() {} };
+    globalThis.document = {
+      createElement: (tag) => new Element(tag),
+      createDocumentFragment: () => new Element('fragment'),
+      createTextNode: (text) => ({ nodeType: 3, textContent: text }),
+    };
+    globalThis.fetch = async (url, options) => ({
+      ok: true,
+      json: async () => (options.method === 'POST'
+        ? [{
+          type: 'section', index: 0, html: '<script></script>',
+        }]
+        : { personas: [{ id: 'developer', label: 'Developer' }] }),
+    });
+    try {
+      const main = new Element('main');
+      initMockForYou(main);
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+      assert.match(main.children[0].children[3].textContent, /unsupported section/);
+      assert.equal(main.children[0].children[4].children.length, 0);
+    } finally {
+      globalThis.document = originalDocument;
+      globalThis.fetch = originalFetch;
+      globalThis.window = originalWindow;
+    }
+  });
+});
+
+describePocSuite('mock-learner-page.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { afterEach } = pocModule2;
+  const { beforeEach } = pocModule2;
+  const { mock } = pocModule2;
+  const { test } = pocModule2;
+  const initMockLearnerPage = pocModule23.default;
+  const prepareLocalEdsAssets = pocModule10.default;
+  const { PERSONALIZED_HERO } = pocModule12;
+  const { DEMO_LEARNERS } = pocModule4;
+  const { MockLearnerPageError } = pocModule4;
+  const { isMockLearnerPageEnabled } = pocModule4;
+  const { requestMockLearnerPage } = pocModule4;
+  const { validateMockLearnerPage } = pocModule4;
+  /* eslint-env node */
+
+  class Element {
+    constructor(tag, ownerDocument) {
+      this.tagName = tag.toUpperCase();
+      this.nodeType = 1;
+      this.ownerDocument = ownerDocument;
+      this.children = [];
+      this.attributes = [];
+      this.dataset = {};
+      this.style = {};
+      this.listeners = {};
+      this.className = '';
+      this.textContent = '';
+      this.classList = {
+        add: (value) => { this.className = `${this.className} ${value}`.trim(); },
+        contains: (value) => this.className.split(/\s+/).includes(value),
+      };
+    }
+
+    append(...children) {
+      children.forEach((child) => { child.parentElement = this; });
+      this.children.push(...children);
+    }
+
+    prepend(child) {
+      child.parentElement = this;
+      this.children.unshift(child);
+    }
+
+    contains(child) { return this.children.includes(child); }
+
+    remove() {
+      if (this.parentElement) {
+        this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+        this.parentElement = null;
+      }
+    }
+
+    replaceChildren(...children) {
+      this.children.forEach((child) => { child.parentElement = null; });
+      this.children = [];
+      this.append(...children);
+    }
+
+    setAttribute(name, value) {
+      const existing = this.attributes.find((attribute) => attribute.name === name);
+      if (existing) existing.value = value;
+      else this.attributes.push({ name, value });
+    }
+
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+
+    dispatch(name) { this.listeners[name]?.(); }
+
+    querySelectorAll(selector) {
+      if (selector === ':scope > div.section') return this.children.filter((child) => child.classList.contains('section'));
+      if (selector === ':scope > ul > li') return this.children.flatMap((child) => (child.tagName === 'UL' ? child.children : []));
+      const descendants = this.children.flatMap((child) => [child, ...child.querySelectorAll('*')]);
+      return selector === 'div.block' ? descendants.filter((child) => child.classList.contains('block')) : descendants;
+    }
+  }
+
+  const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
+
+  function responseFor(block = 'cards', html = 'synthetic section') {
+    return {
+      schemaVersion: 2,
+      demoOnly: true,
+      source: 'synthetic-demo',
+      optionalPlan: { schemaVersion: 1, blocks: [block] },
+      sections: [
+        { planIndex: 0, block: PERSONALIZED_HERO, html },
+        { planIndex: 1, block, html },
+      ],
+      omittedSections: [],
+    };
+  }
+
+  function findTag(main, tag) {
+    return main.querySelectorAll('*').find((node) => node.tagName === tag.toUpperCase());
+  }
+
+  function pageControls(main) {
+    const controls = main.querySelectorAll('*').find((node) => node.classList.contains('mock-learner-page-controls'));
+    assert.ok(controls);
+    return controls;
+  }
+
+  function pageResults(main) {
+    const results = main.querySelectorAll('*').find((node) => node.classList.contains('mock-learner-page-results'));
+    assert.ok(results);
+    return results;
+  }
+
+  function retryButton(main) {
+    return findTag(pageControls(main), 'button');
+  }
+
+  function focusRetry(retry) {
+    document.body = document.createElement('body');
+    retry.focus = () => { document.activeElement = retry; };
+    let { hidden } = retry;
+    Object.defineProperty(retry, 'hidden', {
+      get: () => hidden,
+      set: (value) => {
+        hidden = value;
+        // Native focus resets when the loading state hides the Retry control.
+        if (value && document.activeElement === retry) document.activeElement = document.body;
+      },
+    });
+    retry.focus();
+  }
+
+  function controlledSection(section, doc) {
+    const outer = doc.createElement('div');
+    const block = doc.createElement('div');
+    block.className = section.block;
+    block.textContent = section.html;
+    if (section.block === PERSONALIZED_HERO) {
+      const heading = doc.createElement('h1');
+      heading.textContent = section.html;
+      block.append(heading);
+    }
+    outer.append(block);
+    return outer;
+  }
+
+  beforeEach(() => {
+    const location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_001');
+    globalThis.window = {
+      location,
+      matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+      history: { replaceState: () => { throw new Error('URL-only learner selection must not rewrite history.'); } },
+      hlx: { codeBasePath: '' },
+    };
+    globalThis.document = { createElement: (tag) => new Element(tag, globalThis.document) };
+    mock.method(console, 'warn', () => undefined);
+  });
+
+  afterEach(() => {
+    mock.restoreAll();
+    globalThis.window = originalWindow;
+    globalThis.document = originalDocument;
+  });
+
+  test('new opt-in is local only and preserves the existing custom-demo precedence', () => {
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub?mockLearnerPage=1')), true);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://127.0.0.1:3000/my-hub?mockLearnerPage=1')), true);
+    assert.equal(isMockLearnerPageEnabled(new URL('https://example.test/my-hub?mockLearnerPage=1')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub?learner=DEMO_USER_010')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub?mockLearnerPage=0&learner=DEMO_USER_004')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub?mockLearnerPage=1&mockForYou=1')), false);
+  });
+
+  test('all ten URL profiles flow through the existing API utility and reload independently', async () => {
+    const expectedIds = Array.from({ length: 10 }, (_, index) => `DEMO_USER_${String(index + 1).padStart(3, '0')}`);
+    assert.deepEqual(DEMO_LEARNERS.map(({ id }) => id), expectedIds);
+    for (let index = 0; index < DEMO_LEARNERS.length; index += 1) {
+      const { id, label } = DEMO_LEARNERS[index];
+      window.location = new URL(`http://localhost:3000/my-hub?mockLearnerPage=1&learner=${id}&campaign=demo#learning`);
+      const calls = [];
+      const main = document.createElement('main');
+      // eslint-disable-next-line no-await-in-loop
+      const controller = await initMockLearnerPage(main, {
+        prepareAssets: async () => ({ decorate: async () => {} }),
+        requestPage: (learnerId, options) => requestMockLearnerPage(learnerId, {
+          ...options,
+          fetchImpl: async (url, requestOptions) => {
+            calls.push({ url, options: requestOptions });
+            return { ok: true, json: async () => responseFor('cards', `${id}: ${label}`) };
+          },
+        }),
+        parseSection: controlledSection,
+      });
+      // eslint-disable-next-line no-await-in-loop
+      await controller.ready;
+      assert.equal(main.dataset.mockLearnerState, 'ready');
+      assert.equal(main.querySelectorAll('*').some((node) => node.classList.contains('mock-learner-page-controls')), false);
+      assert.equal(pageResults(main).children[0].children[0].textContent, `${id}: ${label}`);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, `http://127.0.0.1:9081/api/mock/learners/${id}/page`);
+      assert.equal(calls[0].options.cache, 'no-store');
+      assert.equal(calls[0].options.method, 'GET');
+      assert.equal(calls[0].options.body, undefined);
+      assert.equal(window.location.searchParams.get('campaign'), 'demo');
+      assert.equal(window.location.hash, '#learning');
+    }
+  });
+
+  test('page utility sends only the learner selection with no-store and cancellation', async () => {
+    const controller = new AbortController();
+    const calls = [];
+    const response = responseFor();
+    const result = await requestMockLearnerPage('DEMO_USER_002', {
+      signal: controller.signal,
+      fetchImpl: async (url, options) => {
+        calls.push({ url, options });
+        return { ok: true, json: async () => response };
+      },
+    });
+    assert.equal(result, response);
+    assert.equal(calls[0].url, 'http://127.0.0.1:9081/api/mock/learners/DEMO_USER_002/page');
+    assert.deepEqual(calls[0].options, { method: 'GET', cache: 'no-store', signal: controller.signal });
+  });
+
+  test('page utility rejects unknown learner selection without fetching', async () => {
+    let fetched = false;
+    await assert.rejects(requestMockLearnerPage('course:1', {
+      fetchImpl: async () => { fetched = true; },
+    }), /Unknown synthetic/);
+    assert.equal(fetched, false);
+  });
+
+  test('API/network/JSON failures are safe UI errors, not raw server diagnostics', async () => {
+    await Promise.all([404, 429, 500, 502, 503].map((status) => (
+      assert.rejects(requestMockLearnerPage('DEMO_USER_001', {
+        fetchImpl: async () => ({ ok: false, status, json: async () => ({ error: 'private provider diagnostic' }) }),
+      }), (error) => error instanceof MockLearnerPageError && !error.message.includes('private'))
+    )));
+    await assert.rejects(requestMockLearnerPage('DEMO_USER_001', {
+      fetchImpl: async () => { throw new Error('private network diagnostic'); },
+    }), /Unable to reach/);
+    await assert.rejects(requestMockLearnerPage('DEMO_USER_001', {
+      fetchImpl: async () => ({ ok: true, json: async () => { throw new SyntaxError('private JSON'); } }),
+    }), /invalid JSON/);
+  });
+
+  test('response validation preserves repeats/indexed optional omissions while never omitting the mandatory Hero', () => {
+    const response = responseFor();
+    response.optionalPlan.blocks = ['cards', 'columns', 'cards'];
+    response.sections.push({ planIndex: 3, block: 'cards', html: 'another occurrence' });
+    response.omittedSections.push({
+      planIndex: 2, block: 'columns', status: 'blocked', reason: 'unavailable',
+    });
+    assert.equal(validateMockLearnerPage(response), response);
+    response.optionalPlan.blocks = ['cards'];
+    response.sections = [response.sections[0]];
+    response.omittedSections = [{
+      planIndex: 1, block: 'cards', status: 'empty', reason: 'no_learner_activity',
+    }];
+    assert.equal(validateMockLearnerPage(response), response);
+    response.sections = [];
+    assert.throws(() => validateMockLearnerPage(response), MockLearnerPageError);
+  });
+
+  test('response validation rejects unknown blocks, broken indexes, wrong metadata and malformed payloads', () => {
+    const changes = [
+      (page) => { page.schemaVersion = 1; },
+      (page) => { page.demoOnly = false; },
+      (page) => { page.source = 'live'; },
+      (page) => { page.optionalPlan.blocks[0] = 'hero'; },
+      (page) => { page.optionalPlan.blocks[0] = PERSONALIZED_HERO; },
+      (page) => { page.sections[0].block = 'header'; },
+      (page) => { page.sections[0].planIndex = 1; },
+      (page) => { page.sections[0].html = null; },
+      (page) => { page.sections[0].extra = true; },
+      (page) => { page.sections.push({ ...page.sections[0] }); },
+      (page) => { page.sections = []; },
+      (page) => {
+        page.omittedSections = [{
+          planIndex: 1, block: 'columns', status: 'empty', reason: 'no_learner_activity',
+        }];
+      },
+    ];
+    changes.forEach((change) => {
+      const page = responseFor();
+      change(page);
+      assert.throws(() => validateMockLearnerPage(page), MockLearnerPageError);
+    });
+    assert.throws(() => validateMockLearnerPage(null), MockLearnerPageError);
+  });
+
+  test('URL-selected page mounts once, waits for decoration, and keeps EXL shell outside main', async () => {
+    const main = document.createElement('main');
+    const header = document.createElement('header');
+    const footer = document.createElement('footer');
+    const calls = [];
+    let finishDecoration;
+    const assets = { decorate: () => new Promise((resolve) => { finishDecoration = resolve; }) };
+    const dependencies = {
+      prepareAssets: async () => assets,
+      requestPage: async (id) => { calls.push(id); return responseFor(); },
+      parseSection: controlledSection,
+    };
+    const first = initMockLearnerPage(main, dependencies);
+    assert.equal(initMockLearnerPage(main, dependencies), first);
+    const controller = await first;
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    assert.equal(findTag(main, 'select'), undefined);
+    assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
+    assert.equal(main.dataset.mockLearnerState, 'loading');
+    assert.equal(pageResults(main).children.length, 0);
+    finishDecoration();
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(main.querySelectorAll('*').filter((node) => node.tagName === 'H1').length, 1);
+    assert.deepEqual(calls, ['DEMO_USER_001']);
+    await controller.load('DEMO_USER_001');
+    assert.equal(calls.length, 1);
+    assert.equal(header.children.length, 0);
+    assert.equal(footer.children.length, 0);
+  });
+
+  test('a URL-selected reload cancels the old request and ignores its later stale result', async () => {
+    const main = document.createElement('main');
+    const requests = [];
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: (id, { signal }) => new Promise((resolve) => {
+        requests.push({ id, signal, resolve });
+      }),
+      parseSection: controlledSection,
+    });
+    window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_002');
+    const reloading = controller.load(window.location.searchParams.get('learner'));
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(pageResults(main).children.length, 0);
+    requests[1].resolve(responseFor('cards', 'Business result'));
+    await reloading;
+    assert.equal(pageResults(main).children[0].children[0].textContent, 'Business result');
+    requests[0].resolve(responseFor('cards', 'Stale Developer result'));
+    await controller.ready;
+    assert.equal(pageResults(main).children[0].children[0].textContent, 'Business result');
+    assert.equal(window.location.search.includes('learner=DEMO_USER_002'), true);
+  });
+
+  test('a URL-selected reload preserves query flags and ignores earlier delayed decoration', async () => {
+    window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&campaign=demo&learner=DEMO_USER_004&learner=DEMO_USER_005#learning');
+    let finishEarlierDecoration;
+    let earlierDecorationStarted;
+    const started = new Promise((resolve) => { earlierDecorationStarted = resolve; });
+    let decorations = 0;
+    const discarded = [];
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({
+        dispose: (container) => { discarded.push(container.children.length); },
+        decorate: async () => {
+          decorations += 1;
+          if (decorations === 1) {
+            earlierDecorationStarted();
+            await new Promise((resolve) => { finishEarlierDecoration = resolve; });
+          }
+        },
+      }),
+      requestPage: async (id) => responseFor('cards', id),
+      parseSection: controlledSection,
+    });
+    await started;
+    window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&campaign=demo&learner=DEMO_USER_007&learner=DEMO_USER_010#learning');
+    await controller.load(window.location.searchParams.get('learner'));
+    finishEarlierDecoration();
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(pageResults(main).children[0].children[0].textContent, 'DEMO_USER_007');
+    assert.deepEqual(window.location.searchParams.getAll('learner'), ['DEMO_USER_007', 'DEMO_USER_010']);
+    assert.equal(window.location.searchParams.get('mockLearnerPage'), '1');
+    assert.equal(window.location.searchParams.get('campaign'), 'demo');
+    assert.equal(window.location.hash, '#learning');
+    assert.deepEqual(discarded.filter(Boolean), [2]);
+  });
+
+  test('API and parsing failures show retry, clear results, and do not fabricate an EDS fallback', async () => {
+    const main = document.createElement('main');
+    let calls = 0;
+    let invalidHtml = false;
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: async () => {
+        calls += 1;
+        if (calls === 1) throw new MockLearnerPageError('Service unavailable.');
+        return responseFor();
+      },
+      parseSection: (...args) => {
+        if (invalidHtml) throw new MockLearnerPageError('Invalid response section.');
+        return controlledSection(...args);
+      },
+    });
+    await controller.ready;
+    const retry = retryButton(main);
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(retry.hidden, false);
+    assert.equal(pageResults(main).children.length, 0);
+    retry.dispatch('click');
+    await controller.load('DEMO_USER_001');
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(main.querySelectorAll('*').some((node) => node.classList.contains('mock-learner-page-controls')), false);
+    assert.equal(calls, 2);
+    invalidHtml = true;
+    await controller.load('DEMO_USER_003');
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(pageResults(main).children.length, 0);
+    assert.equal(retryButton(main).hidden, false);
+  });
+
+  test('failed keyboard Retry restores its focus after the loading state hides it', async () => {
+    let calls = 0;
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: async () => {
+        calls += 1;
+        throw new MockLearnerPageError('Service unavailable.');
+      },
+    });
+    await controller.ready;
+    const retry = retryButton(main);
+    focusRetry(retry);
+    retry.dispatch('click');
+    await controller.load('DEMO_USER_001');
+    assert.equal(calls, 2);
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(retry.hidden, false);
+    assert.equal(document.activeElement, retry);
+  });
+
+  test('failed Retry does not steal focus moved to another control while loading', async () => {
+    let calls = 0;
+    let rejectPending;
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: () => {
+        calls += 1;
+        if (calls === 1) return Promise.reject(new MockLearnerPageError('Service unavailable.'));
+        return new Promise((resolve, reject) => { rejectPending = reject; });
+      },
+    });
+    await controller.ready;
+    const retry = retryButton(main);
+    focusRetry(retry);
+    retry.dispatch('click');
+    const other = document.createElement('button');
+    document.activeElement = other;
+    rejectPending(new MockLearnerPageError('Service unavailable.'));
+    await controller.load('DEMO_USER_001');
+    assert.equal(retry.hidden, false);
+    assert.equal(document.activeElement, other);
+  });
+
+  test('Retry reads the current URL without restoring a previous learner or changing the URL', async () => {
+    const main = document.createElement('main');
+    const calls = [];
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: async (id) => {
+        calls.push(id);
+        if (calls.length === 1) throw new MockLearnerPageError('Service unavailable.');
+        return responseFor('cards', id);
+      },
+      parseSection: controlledSection,
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_010&campaign=demo#learning');
+    const { href } = window.location;
+    retryButton(main).dispatch('click');
+    await controller.load('DEMO_USER_010');
+    assert.deepEqual(calls, ['DEMO_USER_001', 'DEMO_USER_010']);
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(pageResults(main).children[0].children[0].textContent, 'DEMO_USER_010');
+    assert.equal(window.location.href, href);
+  });
+
+  test('an all-omitted page without its mandatory Hero fails safely instead of manufacturing a greeting', async () => {
+    const main = document.createElement('main');
+    const response = {
+      ...responseFor(),
+      sections: [],
+      omittedSections: [{
+        planIndex: 1, block: 'cards', status: 'empty', reason: 'no_learner_activity',
+      }],
+    };
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: async () => response,
+      parseSection: () => { throw new Error('No omitted section may be parsed'); },
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(pageResults(main).children.length, 0);
+    assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
+    assert.equal(retryButton(main).hidden, false);
+  });
+
+  test('missing, invalid, empty and malformed URL learners fail without requesting another profile', async () => {
+    const ids = [null, '', ' ', 'DEMO_USER_000', 'DEMO_USER_011', 'DEMO_USER_999', 'DEMO_USER_04', '../mocks/learners.mock.json'];
+    for (let index = 0; index < ids.length; index += 1) {
+      const id = ids[index];
+      window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1');
+      if (id !== null) window.location.searchParams.set('learner', id);
+      let requested = false;
+      const main = document.createElement('main');
+      // eslint-disable-next-line no-await-in-loop
+      const controller = await initMockLearnerPage(main, {
+        prepareAssets: async () => ({ decorate: async () => {} }),
+        requestPage: async () => { requested = true; },
+      });
+      // eslint-disable-next-line no-await-in-loop
+      await controller.ready;
+      assert.equal(requested, false);
+      assert.equal(main.dataset.mockLearnerState, 'error');
+      const alert = main.querySelectorAll('*').find((node) => node.attributes
+        .some(({ name, value }) => name === 'role' && value === 'alert'));
+      assert.equal(alert.textContent, 'Unknown or missing synthetic demo learner. Provide a valid learner ID in the URL.');
+      assert.equal(retryButton(main).hidden, false);
+    }
+  });
+
+  test('repeated learner query parameters retain deterministic first-occurrence selection', async () => {
+    const cases = [
+      ['learner=DEMO_USER_004&learner=DEMO_USER_010', 'DEMO_USER_004'],
+      ['learner=DEMO_USER_010&learner=DEMO_USER_004', 'DEMO_USER_010'],
+      ['learner=DEMO_USER_007&learner=DEMO_USER_007', 'DEMO_USER_007'],
+      ['learner=DEMO_USER_005&learner=invalid', 'DEMO_USER_005'],
+      ['learner=invalid&learner=DEMO_USER_005', null],
+      ['learner=&learner=DEMO_USER_005', null],
+    ];
+    for (let index = 0; index < cases.length; index += 1) {
+      const [query, expected] = cases[index];
+      window.location = new URL(`http://localhost:3000/my-hub?mockLearnerPage=1&${query}`);
+      const calls = [];
+      const main = document.createElement('main');
+      // eslint-disable-next-line no-await-in-loop
+      const controller = await initMockLearnerPage(main, {
+        prepareAssets: async () => ({ decorate: async () => {} }),
+        requestPage: async (id) => { calls.push(id); return responseFor('cards', id); },
+        parseSection: controlledSection,
+      });
+      // eslint-disable-next-line no-await-in-loop
+      await controller.ready;
+      assert.deepEqual(calls, expected ? [expected] : []);
+      assert.equal(main.dataset.mockLearnerState, expected ? 'ready' : 'error');
+      if (expected) assert.equal(pageResults(main).children[0].children[0].textContent, expected);
+    }
+  });
+
+  test('a decoration failure never marks the page ready or displays partial content', async () => {
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => { throw new Error('Decoration failed'); } }),
+      requestPage: async () => responseFor(),
+      parseSection: controlledSection,
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(pageResults(main).children.length, 0);
+  });
+
+  test('invalid mandatory Hero parsing rejects the entire otherwise valid page and retains the error H1', async () => {
+    const main = document.createElement('main');
+    let heroAttempts = 0;
+    let optionalAttempts = 0;
+    let decorations = 0;
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => { decorations += 1; } }),
+      requestPage: async () => responseFor(),
+      parseSection: (section, doc) => {
+        if (section.block === PERSONALIZED_HERO) {
+          heroAttempts += 1;
+          throw new MockLearnerPageError('Invalid mandatory Hero.');
+        }
+        optionalAttempts += 1;
+        return controlledSection(section, doc);
+      },
+    });
+    await controller.ready;
+    assert.equal(heroAttempts, 1);
+    assert.equal(optionalAttempts, 0);
+    assert.equal(decorations, 0);
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(pageResults(main).children.length, 0);
+    assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
+  });
+
+  test('explicit empty optional plan permits only the supplied mandatory Hero, never frontend insertion', () => {
+    const response = responseFor();
+    response.optionalPlan.blocks = [];
+    response.sections = [response.sections[0]];
+    assert.equal(validateMockLearnerPage(response), response);
+    response.sections = [];
+    assert.throws(() => validateMockLearnerPage(response), MockLearnerPageError);
+  });
+
+  test('asset preparation failure is explicit and retry prepares assets before making a page request', async () => {
+    const main = document.createElement('main');
+    let preparations = 0;
+    let requests = 0;
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => {
+        preparations += 1;
+        if (preparations === 1) throw new Error('CSS failed to load');
+        return { decorate: async () => {} };
+      },
+      requestPage: async () => { requests += 1; return responseFor(); },
+      parseSection: controlledSection,
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(requests, 0);
+    retryButton(main).dispatch('click');
+    await controller.load('DEMO_USER_001');
+    assert.equal(preparations, 2);
+    assert.equal(requests, 1);
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+  });
+
+  test('ordinary, nonlocal and custom-demo URLs never mount the dashboard shell or request a page', async () => {
+    const urls = [
+      'http://localhost:3000/my-hub',
+      'http://localhost:3000/my-hub?learner=DEMO_USER_010',
+      'http://localhost:3000/my-hub?mockLearnerPage=1&mockForYou=1&learner=DEMO_USER_010',
+      'https://example.test/my-hub?mockLearnerPage=1&learner=DEMO_USER_010',
+    ];
+    for (let index = 0; index < urls.length; index += 1) {
+      window.location = new URL(urls[index]);
+      const main = document.createElement('main');
+      // eslint-disable-next-line no-await-in-loop
+      await assert.rejects(initMockLearnerPage(main, {
+        prepareAssets: async () => { throw new Error('Must not prepare demo assets'); },
+        requestPage: async () => { throw new Error('Must not request a synthetic page'); },
+      }), /local opt-in only/);
+      assert.equal(main.children.length, 0);
+      assert.equal(main.dataset.mockLearnerState, undefined);
+    }
+  });
+
+  test('the shell preserves one mandatory plus five optional occurrences and repeats without injecting another Hero', async () => {
+    const names = [PERSONALIZED_HERO, 'cards', 'columns', 'learning-stats', 'cards', 'columns'];
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: async () => ({
+        ...responseFor(),
+        optionalPlan: { schemaVersion: 1, blocks: names.slice(1) },
+        sections: names.map((block, planIndex) => ({ block, planIndex, html: `Source occurrence ${planIndex}` })),
+      }),
+      parseSection: controlledSection,
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    const renderedNames = pageResults(main).children
+      .map((section) => section.children[0].className);
+    assert.deepEqual(renderedNames, names);
+    assert.equal(pageResults(main).children.length, 6);
+    const heroes = main.querySelectorAll('*')
+      .filter((node) => node.classList.contains(PERSONALIZED_HERO));
+    assert.equal(heroes.length, 1);
+    const shells = main.querySelectorAll('*')
+      .filter((node) => node.classList.contains('mock-my-hub-shell'));
+    assert.equal(shells.length, 1);
+  });
+
+  test('local asset preparation completes before shell mutation and reused decorators never resolve remote assets', async () => {
+    const calls = [];
+    const decorateCounts = new Map();
+    const eds = {
+      loadCSS: async (url) => { calls.push(`css:${url}`); },
+      loadSection: async (section) => {
+        const block = section.children[0];
+        assert.equal(block.dataset.blockStatus, 'loaded');
+        section.dataset.sectionStatus = 'loaded';
+        calls.push('section-ready');
+      },
+    };
+    const decorateMain = (staging) => {
+      staging.children.forEach((section) => {
+        section.className = 'section';
+        const block = section.children[0];
+        if (!block.dataset.blockStatus) {
+          block.dataset.blockName = block.className;
+          block.classList.add('block');
+          block.dataset.blockStatus = 'initialized';
+        }
+      });
+    };
+    const assets = await prepareLocalEdsAssets({
+      eds,
+      decorateMain,
+      importBlock: async (name) => {
+        calls.push(`import:${name}`);
+        if (name === 'hero') return {};
+        return {
+          default: (block) => {
+            decorateCounts.set(block, (decorateCounts.get(block) || 0) + 1);
+            if (name === 'cards') {
+              const list = document.createElement('ul');
+              block.children.forEach(() => list.append(document.createElement('li')));
+              block.replaceChildren(list);
+            } else block.classList.add('columns-3-cols');
+          },
+        };
+      },
+    });
+    assert.equal(calls.filter((call) => call.startsWith('css:')).length, 14);
+    assert.equal(calls.filter((call) => call.startsWith('import:')).length, 12);
+    calls.push('remote-shell-started');
+    window.hlx.codeBasePath = 'https://remote-shell.example.test';
+    const staging = document.createElement('div');
+    const cards = controlledSection({ block: 'cards', html: '' }, document);
+    cards.children[0].append(document.createElement('div'));
+    const columns = controlledSection({ block: 'columns', html: '' }, document);
+    columns.children[0].append(document.createElement('div'));
+    staging.append(cards, columns);
+    await assets.decorate(staging);
+    await assets.decorate(staging);
+    assert.deepEqual([...decorateCounts.values()], [1, 1]);
+    assert.equal(calls.some((call) => call.includes('remote-shell.example.test')), false);
+    assert.equal(calls.slice(calls.indexOf('remote-shell-started') + 1).some((call) => /css:|import:/.test(call)), false);
+  });
+});
+
+describePocSuite('mock-learning-parser.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { test } = pocModule2;
+  const { LEARNING_BLOCKS } = pocModule9;
+  const { validateMockLearnerPage } = pocModule4;
+  const { validateRawLearningBlock } = pocModule4;
+  const { createDocument } = pocModule7;
+  const { fixtureCell } = pocModule7;
+  const { rawBlock } = pocModule7;
+  const { course } = pocModule11;
+  const { validRecords } = pocModule11;
+  const { PERSONALIZED_HERO } = pocModule12;
+  /* eslint-env node */
+
+  function envelope(block, omitted = false) {
+    return {
+      schemaVersion: 2,
+      demoOnly: true,
+      source: 'synthetic-demo',
+      optionalPlan: { schemaVersion: 1, blocks: [block] },
+      sections: [
+        { planIndex: 0, block: PERSONALIZED_HERO, html: 'Controlled mandatory section, not parsed in envelope-only tests' },
+        ...(omitted ? [] : [{ planIndex: 1, block, html: `<div><div class="${block}"></div></div>` }]),
+      ],
+      omittedSections: omitted ? [{
+        planIndex: 1, block, status: 'empty', reason: 'no_started_courses',
+      }] : [],
+    };
+  }
+
+  LEARNING_BLOCKS.forEach((name) => {
+    test(`${name}: renderable metadata and the real four-cell authoring structure validate`, () => {
+      assert.doesNotThrow(() => validateMockLearnerPage(envelope(name)));
+      assert.doesNotThrow(() => validateRawLearningBlock(rawBlock(name, validRecords(name)), name));
+    });
+
+    test(`${name}: malformed five-cell rows and event attributes are rejected before reconstruction`, () => {
+      const extra = rawBlock(name, validRecords(name));
+      extra.children[1].append(fixtureCell(extra.ownerDocument, 'Unexpected field'));
+      assert.throws(() => validateRawLearningBlock(extra, name));
+      const event = rawBlock(name, validRecords(name));
+      event.children[0].children[0].setAttribute('onclick', 'Never executed test fixture');
+      assert.throws(() => validateRawLearningBlock(event, name));
+    });
+
+    test(`${name}: wrong fact/metric identities and incorrect intro headings are rejected`, () => {
+      const block = rawBlock(name, validRecords(name));
+      if (name === 'learning-stats') block.children[1].children[0].textContent = 'inferred-skills';
+      else block.children[1].children[1].querySelector('strong').textContent = 'Undocumented field:';
+      assert.throws(() => validateRawLearningBlock(block, name));
+      const heading = rawBlock(name, validRecords(name));
+      heading.querySelector('h2').tagName = 'H1';
+      assert.throws(() => validateRawLearningBlock(heading, name));
+    });
+  });
+
+  test('version-2 composition preserves learning grammars and enforces one mandatory plus at most five optional indexes', () => {
+    const response = envelope('learning-stats');
+    response.optionalPlan.blocks = Array(5).fill('learning-stats');
+    response.sections = [response.sections[0], ...Array.from({ length: 5 }, (_, index) => ({
+      planIndex: index + 1, block: 'learning-stats', html: '<div>Not parsed by envelope validation</div>',
+    }))];
+    assert.doesNotThrow(() => validateMockLearnerPage(response));
+    response.sections.push({ ...response.sections[0], planIndex: 6 });
+    assert.throws(() => validateMockLearnerPage(response));
+    assert.throws(() => validateMockLearnerPage(envelope('unknown-learning-block')));
+    assert.throws(() => validateMockLearnerPage(envelope('header')));
+  });
+
+  test('new empty omissions require their exact block-specific reasons', () => {
+    assert.doesNotThrow(() => validateMockLearnerPage(envelope('continue-learning', true)));
+    assert.throws(() => validateMockLearnerPage(envelope('learning-stats', true)));
+    const response = envelope('continue-learning', true);
+    response.omittedSections[0].reason = 'made_up_empty_reason';
+    assert.throws(() => validateMockLearnerPage(response));
+  });
+
+  ['#', '//external.test/course', 'https://external.test/course', 'data:text/html,test'].forEach((href) => {
+    test(`supplied unsafe navigation is rejected (${href})`, () => {
+      const block = rawBlock('recommended-learning', [{ ...course, action: { href, label: 'View supplied learning' } }]);
+      assert.throws(() => validateRawLearningBlock(block, 'recommended-learning'));
+    });
+  });
+
+  test('local supplied actions and images validate without expanding attributes or inventing sources', () => {
+    const block = rawBlock('recommended-learning', [{
+      ...course,
+      action: { href: '/learning-blocks#preview-target', label: 'View supplied preview' },
+      image: { src: '/icons/search.svg', alt: 'Existing local asset used only for the media contract test' },
+    }]);
+    assert.doesNotThrow(() => validateRawLearningBlock(block, 'recommended-learning'));
+    block.querySelector('img').setAttribute('onerror', 'Never executed test fixture');
+    assert.throws(() => validateRawLearningBlock(block, 'recommended-learning'));
+  });
+
+  test('external image destinations, duplicate facts and predecorated attributes fail closed', () => {
+    const image = rawBlock('learning-spotlight', [{ ...course, image: { src: 'https://external.test/image.png', alt: 'Unapproved' } }]);
+    assert.throws(() => validateRawLearningBlock(image, 'learning-spotlight'));
+    const repeated = rawBlock('continue-learning', [course]);
+    const p = repeated.ownerDocument.createElement('p');
+    const label = repeated.ownerDocument.createElement('strong');
+    label.textContent = 'State:';
+    p.append(label, repeated.ownerDocument.createTextNode(' STARTED'));
+    repeated.children[1].children[1].append(p);
+    assert.throws(() => validateRawLearningBlock(repeated, 'continue-learning'));
+    const decorated = rawBlock('continue-learning', [course]);
+    decorated.dataset.blockStatus = 'loaded';
+    assert.throws(() => validateRawLearningBlock(decorated, 'continue-learning'));
+  });
+
+  test('rich prerequisites allow explicit lists but never executable or unsupported elements', () => {
+    const doc = createDocument();
+    const list = doc.createElement('ul');
+    const li = doc.createElement('li');
+    li.textContent = 'Demo: DOM Events and Interface State';
+    list.append(li);
+    const block = rawBlock('learning-path', [{ ...course, kind: 'course', prerequisites: list }], doc);
+    assert.doesNotThrow(() => validateRawLearningBlock(block, 'learning-path'));
+    const script = doc.createElement('script');
+    script.textContent = 'Never executed test fixture';
+    li.append(script);
+    assert.throws(() => validateRawLearningBlock(block, 'learning-path'));
+  });
+});
+
+describePocSuite('mock-my-hub-shell.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { test } = pocModule2;
+  const createMockMyHubShell = pocModule24.default;
+  const { createDocument } = pocModule7;
+  /* eslint-env node */
+
+  function environment() {
+    const doc = createDocument();
+    const { createElement } = doc;
+    doc.createElement = (tag) => {
+      const node = createElement(tag);
+      node.focus = () => { doc.activeElement = node; };
+      node.style.setProperty = (name, value) => { node.style[name] = value; };
+      if (tag === 'dialog') {
+        node.open = false;
+        node.showModal = () => { node.open = true; node.setAttribute('open', ''); };
+        node.close = () => {
+          node.open = false;
+          node.removeAttribute('open');
+          node.dispatch('close');
+        };
+      }
+      return node;
+    };
+    let resize;
+    let widthChange;
+    let headerHeight = 72;
+    const header = doc.createElement('header');
+    header.getBoundingClientRect = () => ({ height: headerHeight });
+    doc.body.append(header);
+    const desktopWidth = {
+      matches: false,
+      addEventListener: (type, callback) => { assert.equal(type, 'change'); widthChange = callback; },
+    };
+    const view = {
+      location: new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_004&learner=DEMO_USER_010&keep=demo#learning'),
+      matchMedia: (query) => {
+        assert.equal(query, '(min-width: 900px)');
+        return desktopWidth;
+      },
+      ResizeObserver: class {
+        constructor(callback) { resize = callback; }
+
+        observe(node) {
+          this.target = node;
+          assert.equal(this.target, header);
+        }
+      },
+    };
+    const shell = createMockMyHubShell(doc, view);
+    doc.body.append(shell.root);
+    return {
+      doc,
+      view,
+      ...shell,
+      setDesktop(matches) { desktopWidth.matches = matches; widthChange(); },
+      resizeHeader(height) { headerHeight = height; resize(); },
+    };
+  }
+
+  test('owned navigation has one real destination, static readable entries and no learner controls', () => {
+    const { root, view, content } = environment();
+    const links = root.querySelectorAll('a');
+    assert.equal(links.length, 2);
+    links.forEach((link) => {
+      assert.equal(link.textContent, 'My Hub');
+      assert.equal(link.getAttribute('aria-current'), 'page');
+      assert.equal(link.getAttribute('href'), view.location.href);
+    });
+    root.querySelectorAll('nav').forEach((nav) => {
+      assert.equal(nav.getAttribute('aria-label'), 'My Hub navigation');
+      assert.deepEqual(nav.querySelectorAll('.mock-my-hub-static').map((item) => item.textContent), [
+        'My Learning', 'My Achievements', 'Premium Search', 'Instructor View', 'Help Center',
+      ]);
+      assert.equal(nav.querySelectorAll('button').length, 0);
+    });
+    assert.equal(root.children[0].tagName, 'ASIDE');
+    assert.equal(root.children[1], content);
+    assert.equal(root.querySelectorAll('select, input, option').length, 0);
+    assert.equal(root.querySelectorAll('.block').length, 0);
+    assert.equal(root.querySelectorAll('h1').length, 0);
+  });
+
+  test('drawer controls maintain expanded state and focus on open, close and native close events', () => {
+    const { doc, root, content } = environment();
+    const toggle = content.querySelector('button');
+    const dialog = root.querySelector('dialog');
+    const close = dialog.querySelector('button');
+    assert.equal(toggle.getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(toggle.getAttribute('aria-controls'), dialog.id);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    toggle.dispatch('click');
+    assert.equal(dialog.open, true);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(doc.activeElement, close);
+    close.dispatch('click');
+    assert.equal(dialog.open, false);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(doc.activeElement, toggle);
+    toggle.dispatch('click');
+    dialog.close();
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(doc.activeElement, toggle);
+  });
+
+  test('moving an open drawer to desktop closes the modal and focuses visible desktop navigation', () => {
+    const {
+      doc, root, content, setDesktop,
+    } = environment();
+    const toggle = content.querySelector('button');
+    const dialog = root.querySelector('dialog');
+    toggle.dispatch('click');
+    setDesktop(true);
+    assert.equal(dialog.open, false);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(doc.activeElement, root.querySelector('aside').querySelector('a'));
+  });
+
+  test('Escape closes only the owned drawer, returns focus and does not propagate into the global shell', () => {
+    const { doc, root, content } = environment();
+    const toggle = content.querySelector('button');
+    const dialog = root.querySelector('dialog');
+    toggle.dispatch('click');
+    const event = {
+      key: 'Tab',
+      defaultPrevented: false,
+      propagationStopped: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this.propagationStopped = true; },
+    };
+    dialog.listeners.get('keydown').handler(event);
+    assert.equal(dialog.open, true);
+    assert.equal(event.defaultPrevented, false);
+    event.key = 'Escape';
+    dialog.listeners.get('keydown').handler(event);
+    assert.equal(dialog.open, false);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(doc.activeElement, toggle);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(event.propagationStopped, true);
+  });
+
+  test('Tab and Shift+Tab wrap only at the two meaningful drawer controls', () => {
+    const { doc, root, content } = environment();
+    const dialog = root.querySelector('dialog');
+    const first = dialog.querySelector('button');
+    const last = dialog.querySelector('a');
+    content.querySelector('button').dispatch('click');
+    const event = {
+      key: 'Tab',
+      shiftKey: false,
+      prevented: false,
+      preventDefault() { this.prevented = true; },
+      stopPropagation() {},
+    };
+    dialog.listeners.get('keydown').handler(event);
+    assert.equal(event.prevented, false);
+    last.focus();
+    dialog.listeners.get('keydown').handler(event);
+    assert.equal(event.prevented, true);
+    assert.equal(doc.activeElement, first);
+    event.shiftKey = true;
+    event.prevented = false;
+    dialog.listeners.get('keydown').handler(event);
+    assert.equal(event.prevented, true);
+    assert.equal(doc.activeElement, last);
+    assert.equal(dialog.open, true);
+  });
+
+  test('My Hub links retain the complete current URL without normalizing or changing learner parameters', () => {
+    const { root, view } = environment();
+    view.location = new URL('http://localhost:3000/my-hub?keep=second&mockLearnerPage=1&learner=DEMO_USER_009&learner=DEMO_USER_001#preserved');
+    const { href } = view.location;
+    root.querySelectorAll('a').forEach((link) => {
+      link.dispatch('click');
+      assert.equal(link.getAttribute('href'), href);
+    });
+    assert.equal(view.location.href, href);
+    assert.deepEqual(view.location.searchParams.getAll('learner'), ['DEMO_USER_009', 'DEMO_USER_001']);
+  });
+
+  test('shell-local header offset tracks actual header size and navigation IDs remain unique', () => {
+    const {
+      doc, root, view, resizeHeader,
+    } = environment();
+    assert.equal(root.style['--mock-my-hub-header-offset'], '72px');
+    resizeHeader(108);
+    assert.equal(root.style['--mock-my-hub-header-offset'], '108px');
+    const second = createMockMyHubShell(doc, view);
+    doc.body.append(second.root);
+    const ids = doc.body.querySelectorAll('[id]').map((node) => node.id);
+    assert.equal(new Set(ids).size, ids.length);
+    [root, second.root].forEach((shell) => {
+      const dialog = shell.querySelector('dialog');
+      assert.equal(doc.getElementById(dialog.getAttribute('aria-labelledby')).textContent, 'My Hub navigation');
+      assert.equal(shell.querySelector('aside').getAttribute('style'), null);
+    });
+  });
+});
+
+describePocSuite('personalized-hero.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { afterEach } = pocModule2;
+  const { mock } = pocModule2;
+  const { test } = pocModule2;
+  const decorate = pocModule25.default;
+  const { dispose } = pocModule25;
+  const { PERSONALIZED_HERO } = pocModule12;
+  const { HERO_META_LABELS } = pocModule12;
+  const { HERO_FACT_LABELS } = pocModule12;
+  const { readPersonalizedHero } = pocModule12;
+  const { verifyPersonalizedHero } = pocModule12;
+  const { validateRawPersonalizedHero } = pocModule4;
+  const { createDocument } = pocModule7;
+  const { fixtureCell } = pocModule7;
+  const { snapshot } = pocModule7;
+  /* eslint-env node */
+
+  const developer = [
+    {
+      id: 'course:17048545',
+      kind: 'course',
+      loId: 'course:17048545',
+      title: 'VILT A1 - Build Content Fragments',
+      state: 'STARTED',
+      progressPercent: 40,
+    },
+    {
+      id: 'course:demo-v2-web-react-components',
+      kind: 'course',
+      loId: 'course:demo-v2-web-react-components',
+      title: 'Demo: React Component Composition',
+      state: 'STARTED',
+      progressPercent: 45,
+      category: 'Technology',
+      durationMinutes: 90,
+    },
+    {
+      id: 'learningProgram:demo-v2-web',
+      kind: 'learningProgram',
+      loId: 'learningProgram:demo-v2-web',
+      title: 'Demo Program: JavaScript and React Interface Engineering',
+      state: 'STARTED',
+      progressPercent: 57.5,
+    },
+  ];
+  const additional = [
+    {
+      id: 'course:demo-v2-marketo-journeys-marketo-campaigns',
+      kind: 'course',
+      loId: 'course:demo-v2-marketo-journeys-marketo-campaigns',
+      title: 'Demo: Campaign Logic and Quality Review',
+      state: 'STARTED',
+      progressPercent: 65,
+    },
+    {
+      id: 'course:demo-v2-business-analytics-excel-formulas',
+      kind: 'course',
+      loId: 'course:demo-v2-business-analytics-excel-formulas',
+      title: 'Demo: Excel Formulas and Error Checking',
+      state: 'STARTED',
+      progressPercent: 30,
+    },
+    {
+      id: 'course:demo-v2-sql-engineering-sql-select',
+      kind: 'course',
+      loId: 'course:demo-v2-sql-engineering-sql-select',
+      title: 'Demo: SQL Filtering and Null Semantics',
+      state: 'STARTED',
+      progressPercent: 55,
+    },
+  ];
+
+  afterEach(() => mock.restoreAll());
+
+  function environment(width = 760) {
+    const doc = createDocument();
+    const create = doc.createElement;
+    const observers = [];
+    let currentWidth = width;
+    doc.createElement = (tag) => {
+      const node = create(tag);
+      node.focus = () => { doc.activeElement = node; };
+      node.contains = (target) => node === target || node.querySelectorAll('*').includes(target);
+      node.style.setProperty = (name, value) => { node.style[name] = String(value); };
+      node.getBoundingClientRect = () => ({ width: currentWidth });
+      return node;
+    };
+    doc.defaultView = {
+      ResizeObserver: class {
+        constructor(callback) { this.callback = callback; observers.push(this); }
+
+        observe(node) { this.target = node; }
+
+        disconnect() { this.disconnected = true; }
+      },
+    };
+    return {
+      doc,
+      observers,
+      resize(nextWidth) {
+        currentWidth = nextWidth;
+        observers.filter((observer) => !observer.disconnected)
+          .forEach((observer) => observer.callback());
+      },
+    };
+  }
+
+  function facts(doc, values, fieldLabels) {
+    const cell = doc.createElement('div');
+    Object.entries(fieldLabels).forEach(([field, label]) => {
+      if (!Object.hasOwn(values, field)) return;
+      const p = doc.createElement('p');
+      const strong = doc.createElement('strong');
+      strong.textContent = `${label}:`;
+      p.append(strong);
+      if (values[field] !== null) p.append(doc.createTextNode(` ${values[field]}`));
+      cell.append(p);
+    });
+    return cell;
+  }
+
+  function rawHero(items = developer, {
+    doc = environment().doc, status = items.length ? 'ready' : 'empty',
+    heading = 'Welcome, Developer', description = items.length ? null : 'No current learning cards are available.',
+  } = {}) {
+    const block = doc.createElement('div');
+    block.className = PERSONALIZED_HERO;
+    const intro = doc.createElement('div');
+    const text = doc.createElement('div');
+    const h1 = doc.createElement('h1');
+    h1.textContent = heading;
+    text.append(h1);
+    if (description !== null) {
+      const p = doc.createElement('p');
+      p.textContent = description;
+      text.append(p);
+    }
+    intro.append(text, facts(doc, { schemaVersion: 1, status }, HERO_META_LABELS));
+    block.append(intro);
+    items.forEach((item) => {
+      const row = doc.createElement('div');
+      const content = doc.createElement('div');
+      const h3 = doc.createElement('h3');
+      h3.textContent = item.title;
+      content.append(h3);
+      if (Object.hasOwn(item, 'description')) {
+        const p = doc.createElement('p');
+        p.textContent = item.description;
+        content.append(p);
+      }
+      const actions = doc.createElement('div');
+      ['action', 'secondaryAction'].forEach((field) => {
+        if (item[field]) actions.append(...fixtureCell(doc, item[field]).childNodes);
+      });
+      const media = fixtureCell(doc, item.image);
+      row.append(content, facts(doc, item, HERO_FACT_LABELS), media, actions);
+      block.append(row);
+    });
+    doc.body.append(block);
+    return block;
+  }
+
+  function buttons(block) {
+    return {
+      previous: block.querySelector('[aria-label="Previous learning cards"]'),
+      next: block.querySelector('[aria-label="Next learning cards"]'),
+      pagination: block.querySelector('.personalized-hero-pagination'),
+    };
+  }
+
+  function visible(block) {
+    return block.querySelector('.personalized-hero-slides').children.filter((node) => !node.hidden)
+      .map((node) => node.querySelector('[data-hero-item-id]').dataset.heroItemId);
+  }
+
+  function click(node) {
+    node.focus();
+    node.dispatch('click');
+  }
+
+  test('Hero raw schema and four-cell rows validate without weakening the legacy H2 contracts', () => {
+    const block = rawHero();
+    assert.doesNotThrow(() => validateRawPersonalizedHero(block));
+    const ids = readPersonalizedHero(block).items.map((item) => item.id);
+    assert.deepEqual(ids, developer.map((item) => item.id));
+    block.querySelector('h1').tagName = 'H2';
+    assert.throws(() => validateRawPersonalizedHero(block));
+  });
+
+  test('two-card manual groups preserve source order, exact progress, boundaries and activating focus', () => {
+    const block = rawHero();
+    decorate(block);
+    assert.equal(verifyPersonalizedHero(block), true);
+    assert.equal(block.querySelectorAll('h1').length, 1);
+    assert.deepEqual(visible(block), developer.slice(0, 2).map((item) => item.id));
+    assert.deepEqual(block.querySelectorAll('progress').map((node) => node.getAttribute('value')), ['40', '45', '57.5']);
+    const { previous, next } = buttons(block);
+    click(previous);
+    assert.equal(block.dataset.heroPage, '1');
+    assert.equal(previous.getAttribute('aria-disabled'), 'true');
+    click(next);
+    assert.deepEqual(visible(block), [developer[2].id]);
+    assert.equal(block.ownerDocument.activeElement, next);
+    assert.equal(next.getAttribute('aria-disabled'), 'true');
+    click(next);
+    assert.equal(block.dataset.heroPage, '2');
+    assert.equal(block.ownerDocument.activeElement, next);
+    assert.match(block.querySelector('.personalized-hero-announcement').textContent, /Page 2 of 2/);
+    click(previous);
+    assert.equal(block.dataset.heroPage, '1');
+  });
+
+  test('pagination retains its actual button nodes/focus and controls-only arrow keys do not hijack content', () => {
+    const { doc } = environment(316);
+    const block = rawHero(developer, { doc });
+    decorate(block);
+    const { pagination, next } = buttons(block);
+    const target = pagination.children[2];
+    target.focus();
+    pagination.listeners.get('click').handler({ target });
+    assert.equal(block.dataset.heroPage, '3');
+    assert.equal(pagination.children[2], target);
+    assert.equal(doc.activeElement, target);
+    assert.equal(target.getAttribute('aria-current'), 'true');
+    const { handler } = block.querySelector('.personalized-hero-controls').listeners.get('keydown');
+    let prevented = false;
+    handler({ target: next, key: 'ArrowLeft', preventDefault() { prevented = true; } });
+    assert.equal(block.dataset.heroPage, '2');
+    assert.equal(prevented, true);
+    prevented = false;
+    handler({ target: block.querySelector('h3'), key: 'ArrowRight', preventDefault() { prevented = true; } });
+    assert.equal(block.dataset.heroPage, '2');
+    assert.equal(prevented, false);
+  });
+
+  test('actual inner-width threshold controls one/two groups and keeps a focused supplied action visible on resize', () => {
+    const env = environment(599);
+    const records = developer.map((item) => ({ ...item, action: { href: '#controlled-preview', label: 'View controlled preview' } }));
+    const block = rawHero(records, { doc: env.doc });
+    decorate(block);
+    assert.equal(block.dataset.heroVisibleCards, '1');
+    click(buttons(block).next);
+    const focused = block.querySelectorAll('article')[1].querySelector('a');
+    focused.focus();
+    env.resize(600);
+    assert.equal(block.dataset.heroVisibleCards, '2');
+    assert.equal(env.doc.activeElement, focused);
+    assert.deepEqual(visible(block), developer.slice(0, 2).map((item) => item.id));
+    env.resize(316);
+    assert.equal(block.dataset.heroVisibleCards, '1');
+    assert.deepEqual(visible(block), [developer[1].id]);
+  });
+
+  test('more than four controlled pages use text/arrows and reach every original card without clones or a cap', () => {
+    const env = environment(254);
+    const records = [...developer, ...additional];
+    const block = rawHero(records, {
+      doc: env.doc, description: 'Controlled contract fixture across existing sources, not a learner composition.',
+    });
+    decorate(block);
+    const { next, pagination } = buttons(block);
+    assert.equal(pagination.children.length, 0);
+    const reached = [];
+    for (let i = 0; i < records.length; i += 1) {
+      reached.push(...visible(block));
+      click(next);
+    }
+    assert.deepEqual(reached, records.map((item) => item.id));
+    assert.equal(block.querySelectorAll('[data-hero-item-id]').length, records.length);
+    assert.equal(block.dataset.heroPage, String(records.length));
+  });
+
+  test('one-card and valid zero-card regions never create fake cards or available carousel controls', () => {
+    const one = rawHero(developer.slice(0, 1));
+    decorate(one);
+    assert.equal(one.querySelector('.personalized-hero-controls').hidden, true);
+    assert.equal(one.querySelectorAll('[data-hero-item-id]').length, 1);
+    ['empty', 'unavailable'].forEach((status) => {
+      const block = rawHero([], { status, description: 'Explicit controlled source state.' });
+      decorate(block);
+      assert.equal(verifyPersonalizedHero(block), true);
+      assert.equal(block.hidden, false);
+      assert.equal(block.querySelectorAll('h1').length, 1);
+      assert.equal(block.querySelectorAll('[data-hero-item-id], button, img, a, progress').length, 0);
+      assert.match(block.textContent, /Explicit controlled source state/);
+    });
+  });
+
+  test('explicit awards show their source/date/nonofficial notice without fabricated progress or credentials', () => {
+    const block = rawHero([{
+      id: 'achievement:DEMO_USER_007:agile-sequence',
+      kind: 'achievement',
+      loId: 'learningProgram:demo-v2-agile-scrum',
+      title: 'Demo award: Agile team foundations',
+      type: 'PROGRAM_COMPLETION',
+      relatedLearning: 'Demo Program: Agile and Scrum Team Foundations',
+      state: 'COMPLETED',
+      awardedAt: '2026-09-15T16:00:00.000Z',
+      provenance: 'synthetic-demo',
+    }]);
+    decorate(block);
+    assert.equal(verifyPersonalizedHero(block), true);
+    assert.equal(block.querySelectorAll('progress, a, img').length, 0);
+    assert.equal(block.querySelector('time').getAttribute('datetime'), '2026-09-15T16:00:00.000Z');
+    assert.match(block.textContent, /not an official qualification/);
+  });
+
+  [null, 'Infinity', -1, 0, 100].forEach((progressPercent) => {
+    test(`active Hero rejects unavailable/invalid progress ${progressPercent} rather than filling zero`, () => {
+      const block = rawHero([{ ...developer[0], progressPercent }]);
+      assert.throws(() => validateRawPersonalizedHero(block));
+      const warning = mock.method(console, 'warn', () => undefined);
+      decorate(block);
+      assert.equal(block.dataset.learningState, 'invalid');
+      assert.equal(block.querySelectorAll('[role="alert"]').length, 1);
+      assert.ok(warning.mock.calls.length);
+    });
+  });
+
+  test('Hero rejects duplicate source IDs, extra cells, unsafe attributes and contradictory zero-card status', () => {
+    assert.throws(() => validateRawPersonalizedHero(rawHero([developer[0], developer[0]])));
+    assert.throws(() => validateRawPersonalizedHero(rawHero([], { status: 'ready' })));
+    assert.throws(() => validateRawPersonalizedHero(rawHero(developer, { status: 'empty' })));
+    const extra = rawHero();
+    extra.children[1].append(fixtureCell(extra.ownerDocument, 'Unexpected fifth field'));
+    assert.throws(() => validateRawPersonalizedHero(extra));
+    const unsafe = rawHero();
+    unsafe.querySelector('h1').setAttribute('onclick', 'Never executed controlled input');
+    assert.throws(() => validateRawPersonalizedHero(unsafe));
+  });
+
+  [
+    '#', '//external.test/course', 'https://external.test/course',
+    ' /learning-blocks#preview-target', 'learning-blocks#preview-target',
+    'http://localhost:3000/learning-blocks#preview-target',
+    // eslint-disable-next-line no-script-url -- Deliberately invalid contract test input.
+    'javascript:controlled',
+  ].forEach((href) => {
+    test(`Hero rejects unsafe/unsupplied navigation ${href}`, () => {
+      assert.throws(() => validateRawPersonalizedHero(rawHero([{
+        ...developer[0], action: { href, label: 'Controlled action' },
+      }])));
+    });
+  });
+
+  test('optional media/actions are supplied only, failed media warns/removes itself and plain content is not a tab stop', () => {
+    const warning = mock.method(console, 'warn', () => undefined);
+    const block = rawHero([{
+      ...developer[0],
+      image: { src: '/icons/search.svg', alt: 'Existing local asset for a controlled media test only' },
+      action: { href: '/learning-blocks#preview-target', label: 'Open controlled preview' },
+      secondaryAction: { href: '#details', label: 'Read controlled detail' },
+    }]);
+    assert.doesNotThrow(() => validateRawPersonalizedHero(block));
+    decorate(block);
+    assert.equal(block.querySelectorAll('a').length, 2);
+    assert.equal(block.querySelector('article').getAttribute('tabindex'), null);
+    block.querySelector('img').dispatch('error');
+    assert.equal(block.querySelectorAll('img, figure').length, 0);
+    assert.equal(block.dataset.learningState, 'ready');
+    assert.ok(warning.mock.calls.length);
+    const plain = rawHero(developer.slice(0, 1));
+    decorate(plain);
+    assert.equal(plain.querySelectorAll('img, a').length, 0);
+  });
+
+  test('Hero actions from an inert template validate and clone against the supplied active document', () => {
+    const active = environment().doc;
+    const inert = environment().doc;
+    inert.baseURI = 'about:blank';
+    const block = rawHero([{
+      ...developer[0],
+      image: { src: '/icons/search.svg', alt: 'Controlled inert-template media' },
+      action: { href: '/learning-blocks#preview-target', label: 'Controlled preview action' },
+    }], { doc: inert });
+    assert.doesNotThrow(() => readPersonalizedHero(block, active));
+    assert.doesNotThrow(() => validateRawPersonalizedHero(block, active));
+  });
+
+  test('same-node decoration is idempotent and explicit discard tears down the sole resize observer', () => {
+    const env = environment();
+    const block = rawHero(developer, { doc: env.doc });
+    decorate(block);
+    const first = snapshot(block);
+    decorate(block);
+    assert.deepEqual(snapshot(block), first);
+    assert.equal(env.observers.length, 1);
+    dispose(block);
+    dispose(block);
+    assert.equal(env.observers[0].disconnected, true);
+    env.resize(316);
+    assert.equal(block.dataset.heroVisibleCards, '2');
+  });
+});
+
+describePocSuite('pl-hub.test.mjs', () => {
+  const assert = pocModule0.default;
+  const { afterEach } = pocModule2;
+  const { beforeEach } = pocModule2;
+  const { mock } = pocModule2;
+  const { test } = pocModule2;
+  const loadPlan = pocModule26.default;
+  const { SAFE_DEFAULT_PLAN } = pocModule26;
+  const initPlHub = pocModule27.default;
+  const { almFetch } = pocModule28;
+  const { clearAlmCache } = pocModule28;
+  const { inProgressItems } = pocModule28;
+  const decorateToday = pocModule29.default;
+  const decoratePriorities = pocModule30.default;
+  const decorateRecommended = pocModule31.default;
+  const decorateCohort = pocModule32.default;
+  /* eslint-env node */
+  /* eslint no-underscore-dangle: ["error", { "allow": ["__plHub"] }] */
+
+  const originalWindow = globalThis.window;
+  const originalFetch = globalThis.fetch;
+  const ids = SAFE_DEFAULT_PLAN.layout.blocks.map(({ id }) => id);
+  let requestCount;
+
+  function fakeHub() {
+    const blocks = new Map(ids.map((id) => [`.${id}`, {
+      hidden: false, style: {}, dataset: {},
+    }]));
+    const hub = {
+      hidden: false, dataset: {}, querySelector: (selector) => blocks.get(selector),
+    };
+    return { hub, blocks, root: { querySelector: () => hub } };
+  }
+
+  beforeEach(() => {
+    globalThis.window = { location: { search: '' }, hlx: {} };
+    clearAlmCache();
+    requestCount = 0;
+    globalThis.fetch = () => {
+      requestCount += 1;
+      throw new Error('No network requests are expected while the backend is disabled');
+    };
+    mock.method(console, 'warn', () => undefined);
+  });
+
+  afterEach(() => {
+    mock.restoreAll();
+    globalThis.fetch = originalFetch;
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+    clearAlmCache();
+  });
+
+  test('default and legacy demo URLs never load fixture data or call the backend', async () => {
+    window.location.search = '?plmock=prepare&ao1mock=continue';
+    assert.deepEqual(await loadPlan(), SAFE_DEFAULT_PLAN);
+    assert.equal(requestCount, 0);
+
+    const { hub, root, blocks } = fakeHub();
+    await initPlHub(root);
+    assert.equal(hub.hidden, false);
+    assert.equal(hub.dataset.ready, 'true');
+    assert.ok(ids.every((id) => blocks.get(`.${id}`).hidden));
+    assert.equal(requestCount, 0);
+    assert.equal(window.adobeIMS, undefined);
+  });
+
+  test('backend content is unavailable, so blocks self-hide without breaking My Hub', async () => {
+    window.__plHub = { decisions: {} };
+    const blocks = [{}, {}, {}, {}];
+    await decorateToday(blocks[0]);
+    await decoratePriorities(blocks[1]);
+    await decorateCohort(blocks[2]);
+    await decorateRecommended(blocks[3]);
+
+    assert.ok(blocks.every((block) => block.hidden && block.innerHTML === ''));
+    await assert.rejects(almFetch('/learningObjects'), /content endpoint is unavailable/);
+    assert.equal(requestCount, 0);
+  });
+
+  test('deterministic continuation ordering prefers courses nearer completion', () => {
+    const items = [
+      { loId: 'course:low', state: 'STARTED', progressPercent: 20 },
+      { loId: 'course:high', state: 'STARTED', progressPercent: 80 },
+      { loId: 'course:done', state: 'COMPLETED', progressPercent: 100 },
+    ];
+    assert.deepEqual(inProgressItems(items).map(({ loId }) => loId), [
+      'course:high', 'course:low',
+    ]);
+  });
+});

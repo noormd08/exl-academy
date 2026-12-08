@@ -241,10 +241,6 @@ This is not live My Hub integration, ALM access or an additional planner section
 Frontend, from its repository:
 
 ```bash
-node --experimental-default-type=module --test \
-  test/exl-shell.test.mjs test/mock-learner-page.test.mjs \
-  test/mock-my-hub-shell.test.mjs test/personalized-hero.test.mjs \
-  test/course-outline.test.mjs
 npm test
 npm run lint
 npm run build:json
@@ -253,11 +249,6 @@ npm run build:json
 Backend, from its repository:
 
 ```bash
-./node_modules/.bin/jest --runInBand --runTestsByPath \
-  test/eds-block-planner.test.js test/eds-block-orchestrator.test.js \
-  test/mock-curriculum.test.js test/course-outline-integration.test.js \
-  test/eds-html-renderer.test.js \
-  test/personalized-hero.test.js test/mock-learner-page.test.js
 npm test -- --runInBand
 npm run lint
 npm run check:mock-catalog
@@ -277,7 +268,7 @@ token or live API call is needed.
 cd /Users/raghavaraju.sudarshan/CODE/PLS_POC/exl-academy-backend
 node --version
 ./node_modules/.bin/jest --runInBand \
-  --runTestsByPath test/current-learner-server.test.js --verbose
+  --runTestsByPath test/poc.test.js --testNamePattern='current-learner-server\.test\.js' --verbose
 printf 'LISTENER_EXIT=%s\n' "$?"
 npm test -- --runInBand
 printf 'FULL_EXIT=%s\n' "$?"
@@ -1063,7 +1054,7 @@ Seven new frontend files and one modified file:
 | [cohort-course-outline.css](../blocks/cohort-course-outline/cohort-course-outline.css) | Scoped responsive hierarchy, controls, progress and focus |
 | [course-outline-preview.js](../scripts/course-outline-preview.js) | Isolated local bootstrap using existing EDS registration and retained asset factory |
 | [course-outline-preview.html](../drafts/course-outline-preview.html) | Four inert, exact backend-produced synthetic examples |
-| [course-outline.test.mjs](../test/course-outline.test.mjs) | 36 focused source/parser/decorator/keyboard-state/error/preview-registration cases |
+| [POC tests](../test/poc.test.mjs) | Includes focused source/parser/decorator/keyboard-state/error/preview-registration cases |
 | This document | Full A-I implementation, preview, checks, boundaries and limits |
 | [mock-learner-page-api.js](../scripts/mock-learner-page-api.js) | Small shared inert parser/copy extraction and a lazy preview-only entry point |
 
@@ -1243,7 +1234,6 @@ open multiple sections and inspect wrapping, focus and overflow before broader a
 Commands:
 
 ```bash
-node --experimental-default-type=module --test test/course-outline.test.mjs
 npm test
 npm run lint
 npm run build:json
