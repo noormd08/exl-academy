@@ -30,9 +30,30 @@ class Element {
     };
   }
 
-  append(...children) { this.children.push(...children); }
+  append(...children) {
+    children.forEach((child) => { child.parentElement = this; });
+    this.children.push(...children);
+  }
 
-  replaceChildren(...children) { this.children = children; }
+  prepend(child) {
+    child.parentElement = this;
+    this.children.unshift(child);
+  }
+
+  contains(child) { return this.children.includes(child); }
+
+  remove() {
+    if (this.parentElement) {
+      this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+      this.parentElement = null;
+    }
+  }
+
+  replaceChildren(...children) {
+    this.children.forEach((child) => { child.parentElement = null; });
+    this.children = [];
+    this.append(...children);
+  }
 
   setAttribute(name, value) {
     const existing = this.attributes.find((attribute) => attribute.name === name);
@@ -169,13 +190,7 @@ test('all ten URL profiles flow through the existing API utility and reload inde
     // eslint-disable-next-line no-await-in-loop
     await controller.ready;
     assert.equal(main.dataset.mockLearnerState, 'ready');
-    const controls = pageControls(main);
-    assert.equal(findTag(controls, 'select'), undefined);
-    assert.equal(findTag(controls, 'label'), undefined);
-    assert.equal(findTag(controls, 'option'), undefined);
-    assert.equal(findTag(controls, 'input'), undefined);
-    assert.deepEqual(controls.querySelectorAll('*').filter((node) => node.tagName === 'BUTTON')
-      .map((node) => node.textContent), ['Retry']);
+    assert.equal(main.querySelectorAll('*').some((node) => node.classList.contains('mock-learner-page-controls')), false);
     assert.equal(pageResults(main).children[0].children[0].textContent, `${id}: ${label}`);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].url, `http://127.0.0.1:9081/api/mock/learners/${id}/page`);
@@ -384,11 +399,13 @@ test('API and parsing failures show retry, clear results, and do not fabricate a
   retry.dispatch('click');
   await controller.load('DEMO_USER_001');
   assert.equal(main.dataset.mockLearnerState, 'ready');
+  assert.equal(main.querySelectorAll('*').some((node) => node.classList.contains('mock-learner-page-controls')), false);
   assert.equal(calls, 2);
   invalidHtml = true;
   await controller.load('DEMO_USER_003');
   assert.equal(main.dataset.mockLearnerState, 'error');
   assert.equal(pageResults(main).children.length, 0);
+  assert.equal(retryButton(main).hidden, false);
 });
 
 test('failed keyboard Retry restores its focus after the loading state hides it', async () => {

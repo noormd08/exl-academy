@@ -201,7 +201,8 @@ one-plus-five composition require separate approval. The existing text-only `her
 is not that carousel. Every valid returned block occurrence and its source order
 remain intact, within the unchanged six-instance limit.
 
-The [Phase 24 implementation and validation report](docs/exl-academy-my-hub-phase24-implementation.md)
+The historical Phase 24 implementation and validation report, retained in the baseline
+branch described in the [demo handover](docs/exl-academy-demo-handover.md),
 records 190 passing frontend tests, all ten learners at nine native Chrome widths,
 the passing drawer follow-up and actual outage/Retry evidence. It also retains the
 failed capture results for six footer icons resolving to missing local paths; those
@@ -225,7 +226,7 @@ progress and no autoplay. The existing Phase 24 sidebar/URL behavior is unchange
 
 See the [exact frontend contract](docs/exl-academy-personalized-hero-frontend-contract.md),
 [backend contract](../exl-academy-backend/docs/exl-academy-personalized-hero-contract.md)
-and [full Phase 25 integration report](docs/exl-academy-phase25-hero-integration.md).
+and [demo handover](docs/exl-academy-demo-handover.md).
 Current application native checks pass; official shell HTTP403 and the historical
 footer icon issue are separately retained. Captures are learning-surface evidence,
 not complete branded-shell acceptance.

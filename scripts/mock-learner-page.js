@@ -68,6 +68,7 @@ async function mount(main, dependencies) {
     const { signal } = pending;
     selectedId = learnerId;
     clearResults();
+    if (!content.contains(controls)) content.prepend(controls);
     wrapper.replaceChildren(heading, intro, status, retry);
     retry.hidden = true;
     main.dataset.mockLearnerState = 'loading';
@@ -91,12 +92,13 @@ async function mount(main, dependencies) {
         return;
       }
       results.replaceChildren(...staging.children);
-      wrapper.replaceChildren(intro, status, retry);
       main.dataset.mockLearnerState = response.sections.length ? 'ready' : 'empty';
       main.setAttribute('aria-busy', 'false');
-      status.textContent = response.sections.length
-        ? `Synthetic learner page ready. ${response.omittedSections.length} sections omitted for unavailable or empty data.`
-        : 'No sections are available for this synthetic learner.';
+      if (response.sections.length) {
+        controls.remove();
+      } else {
+        status.textContent = 'No sections are available for this synthetic learner.';
+      }
     } catch (error) {
       if (staging) assets?.dispose?.(staging);
       if (current !== generation || signal.aborted) return;

@@ -3,8 +3,8 @@
 **Decision: BLOCKED - REQUIRED SOURCE OR AUTHORIZATION NOT CONFIRMED.**
 
 This is a source/authorization/contract investigation, not an ALM adapter, live page
-integration, API test or approval. Native acceptance evidence is in the separate
-[Phase 30 acceptance report](exl-academy-cohort-course-outline-phase30-acceptance.md).
+integration, API test or approval. Historical native acceptance evidence is retained
+in the baseline branch described in the [demo handover](exl-academy-demo-handover.md).
 
 ## 1. Review baseline and evidence boundaries
 

@@ -8,7 +8,7 @@ Implementation/approval sequence:
 [Course Outline roadmap](exl-academy-cohort-course-outline-roadmap.md).
 Preserved runtime:
 [Phase 25 Hero contract](exl-academy-personalized-hero-frontend-contract.md) and
-[integration report](exl-academy-phase25-hero-integration.md).
+[demo handover](exl-academy-demo-handover.md).
 
 ## 1. Scope, evidence and ownership
 

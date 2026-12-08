@@ -2,8 +2,8 @@
 
 **Synthetic data and existing Gemini-assisted EDS planning only.**
 No live ALM, signed-in learner, real enrollment, ALM credential or production deployment.
-See [final Phase 34 sign-off and technical handover](exl-academy-phase34-final-signoff.md)
-and [historical Phase 33 evidence](exl-academy-phase33-final-acceptance.md).
+See the [demo handover](exl-academy-demo-handover.md) for the architecture,
+historical verification, limitations and location of detailed phase evidence.
 
 ## 1. Start the two existing services
 
@@ -61,7 +61,7 @@ In a permitted user terminal, backend GET /health should return
 `{"status":"ok","mode":"synthetic-mock"}`. This body is a manual readiness expectation,
 not an independently captured Phase 34 health response. Frontend /my-hub serves HTML;
 the synthetic URL
-must then reach the ready status with the correct role, one first Hero and <=6 sections.
+must then show the correct role, one first Hero and <=6 sections.
 Do not treat /health alone as evidence that Gemini or EDS decoration succeeded.
 
 ## 2. Select learners through the address bar
@@ -90,7 +90,8 @@ Missing/unknown IDs are errors, not a default or restored prior learner.
 
 ## 3. Observe personalization
 
-Wait for the synthetic-ready status. Check:
+Wait for the Hero to appear. The loading/status section is removed after a successful
+response; errors retain their message and Retry control. Check:
 
 - Exactly one first Hero with Welcome and the selected fictional job role.
 - Hero cards reflect actual started courses, supported enrolled programs or explicit
@@ -199,8 +200,9 @@ printf 'FULL_EXIT=%s\n' "$?"
 Phase34 operator evidence: Node v20.20.2; seven named listener cases passed,
 `LISTENER_EXIT=0`;24 backend suites/1,322 tests passed, `FULL_EXIT=0`.
 The focused seven are included in the full total, not additional tests.
-The [sign-off report](exl-academy-phase34-final-signoff.md) lists each case and its
-original sandbox setup/cleanup failure. Expected negative-path ALM diagnostics and
+The historical sign-off report, retained in the baseline branch as described in the
+[handover](exl-academy-demo-handover.md), lists each case and its original sandbox
+setup/cleanup failure. Expected negative-path ALM diagnostics and
 disabled-public-endpoint warnings inside passing tests are not live ALM connectivity.
 
 Backend tests use synthetic/mock provider clients, not real ALM responses. If another
@@ -372,9 +374,9 @@ authentication, fix Adobe's origin policy or certify all external shell behavior
 Phase34's public header/footer JS, footer CSS and footer fragment probes returned200;
 the native header/footer were present. This does not establish why Phase33 returned403
 or prove future availability. Fresh CSP string-evaluation blocks and IMS CORS failures
-still need the actual environment/shell owner's review. The [Phase34 report's issue
-handover](exl-academy-phase34-final-signoff.md) is a technical brief, not an externally
-submitted/accepted issue or an assignment to an invented owner.
+still need the actual environment/shell owner's review. The historical issue handover
+is a technical brief, not an externally submitted/accepted issue or an assignment to
+an invented owner; see the [handover](exl-academy-demo-handover.md).
 
 The separate static Outline preview already demonstrates its local EDS block without
 the remote shell/backend/provider. It is not a shell-free replacement for personalized

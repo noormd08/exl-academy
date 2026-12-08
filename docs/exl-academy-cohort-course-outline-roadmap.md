@@ -5,7 +5,7 @@
 Authorities:
 [source decision/logical proposal](../../exl-academy-backend/docs/exl-academy-cohort-course-outline-source-analysis.md)
 and [frontend/raw proposal](exl-academy-cohort-course-outline-frontend-contract-proposal.md).
-Existing [Phase 25 integration](exl-academy-phase25-hero-integration.md) and
+Existing [Hero integration](exl-academy-demo-handover.md) and
 [Hero contract](exl-academy-personalized-hero-frontend-contract.md) remain unchanged.
 
 ## 1. Decision and baseline

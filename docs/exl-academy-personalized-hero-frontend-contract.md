@@ -2,8 +2,8 @@
 
 Phase 25 pairs this contract with the
 [backend source/selection/API contract](../../exl-academy-backend/docs/exl-academy-personalized-hero-contract.md).
-See the [integration report](exl-academy-phase25-hero-integration.md) for executed
-validation, ten-learner results, screenshots and known shell limitations.
+See the [demo handover](exl-academy-demo-handover.md) for verification and shell
+limitations and the location of the detailed historical integration report.
 
 ## Contract ownership and raw EDS
 
