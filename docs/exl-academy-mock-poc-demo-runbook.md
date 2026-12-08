@@ -2,8 +2,8 @@
 
 **Synthetic data and existing Gemini-assisted EDS planning only.**
 No live ALM, signed-in learner, real enrollment, ALM credential or production deployment.
-See [final Phase 33 acceptance and limitations](exl-academy-phase33-final-acceptance.md)
-and [historical Phase 32 evidence](exl-academy-phase32-final-demo-acceptance.md).
+See [final Phase 34 sign-off and technical handover](exl-academy-phase34-final-signoff.md)
+and [historical Phase 33 evidence](exl-academy-phase33-final-acceptance.md).
 
 ## 1. Start the two existing services
 
@@ -46,7 +46,9 @@ Phase 33 confirmed the POC terminal with the user, checked current listener owne
 and directories, and completed two real user-operated Control+C/restart cycles using
 the command above. Native My Hub observed connection refused, truthful error/Retry,
 same-URL recovery and correct learner switching. Agent-owned listener unit tests remain
-sandbox-blocked; that is separate from the successful user-terminal exercise.
+sandbox-restricted, but Phase 34 closed their acceptance gap in an authorized user
+terminal: all seven listener cases and the full 1,322-test backend suite passed under
+Node v20.20.2. No test, server or security-policy change was required.
 
 Before any manual outage exercise, inspect only the specific ports/processes:
 
@@ -57,7 +59,7 @@ lsof -nP -iTCP:9081 -sTCP:LISTEN
 
 In a permitted user terminal, backend GET /health should return
 `{"status":"ok","mode":"synthetic-mock"}`. This body is a manual readiness expectation,
-not an independently captured Phase 33 health response. Frontend /my-hub returns HTML;
+not an independently captured Phase 34 health response. Frontend /my-hub serves HTML;
 the synthetic URL
 must then reach the ready status with the correct role, one first Hero and <=6 sections.
 Do not treat /health alone as evidence that Gemini or EDS decoration succeeded.
@@ -176,9 +178,35 @@ npm run check:mock-catalog
 npm run check:mock-activity
 ```
 
-Backend tests use synthetic/mock provider clients, not real ALM responses. Report
-sandbox-denied listeners/connections as blocked; do not change ports, switch languages
-or alter tests to work around policy. Ask the owner to review the applicable policy.
+### Seven listener cases and full-suite verification
+
+Use a separate authorized development terminal; leave both demonstration servers
+running. These legacy tests create an OS-assigned ephemeral loopback listener with
+`listen(0, '127.0.0.1')`, not the mock server's port9081. They replace outbound fetch
+with fake ALM responses and close each test server in awaited cleanup. No real ALM
+token or live API call is needed.
+
+```bash
+cd /Users/raghavaraju.sudarshan/CODE/PLS_POC/exl-academy-backend
+node --version
+./node_modules/.bin/jest --runInBand \
+  --runTestsByPath test/current-learner-server.test.js --verbose
+printf 'LISTENER_EXIT=%s\n' "$?"
+npm test -- --runInBand
+printf 'FULL_EXIT=%s\n' "$?"
+```
+
+Phase34 operator evidence: Node v20.20.2; seven named listener cases passed,
+`LISTENER_EXIT=0`;24 backend suites/1,322 tests passed, `FULL_EXIT=0`.
+The focused seven are included in the full total, not additional tests.
+The [sign-off report](exl-academy-phase34-final-signoff.md) lists each case and its
+original sandbox setup/cleanup failure. Expected negative-path ALM diagnostics and
+disabled-public-endpoint warnings inside passing tests are not live ALM connectivity.
+
+Backend tests use synthetic/mock provider clients, not real ALM responses. If another
+environment denies listeners, report that run as blocked; do not change ports, switch
+execution tools, alter tests or change security policy to evade the denial. Collect
+the actual authorized-terminal result rather than infer a pass from this historical run.
 Exact viewport checks require permitted resizing/measurement or manual DevTools evidence.
 An unmeasured current viewport/crop is not a 320/360/390/430/768/1024/1280/1440 pass.
 
@@ -195,14 +223,14 @@ An unmeasured current viewport/crop is not a 320/360/390/430/768/1024/1280/1440 
 | Header/footer asset-base race | Phase 32 scopes the existing shared asset base until each host's loaded event, restores it afterward and reports a 15-second lifecycle timeout; no copied remote assets or fake footer |
 | Official shell CSP/IMS CORS warnings | Remain external integration/policy limitations; signed-in IMS is not this mock experience. Do not allow unsafe-eval, weaken CORS or bypass sign-in |
 | Footer/CSS still fails | Preserve the diagnostic and check the actual remote request, lifecycle timeout and public asset availability; do not claim a branded-shell pass or copy Adobe assets locally |
-| Remote module HTTP 403 | Phase 33 observed denial for Adobe header/footer modules and assets. Preserve it; do not retry with spoofed headers, proxy it or manufacture branding. Core content can render while the shell is unavailable |
-| Sandbox EPERM | Record blocked scope and request a policy review; not an application test pass |
+| Remote module HTTP 403 | Phase33 observed denial; Phase34's four public resource probes returned200 and the native shell rendered. Preserve timestamps/status if it recurs; no spoofed identity, proxy or fabricated branding. A later200 does not establish a permanent external fix |
+| Sandbox EPERM | Record the blocked run; use an authorized operator/test environment without changing security policy. Phase34 user-terminal results do not change agent sandbox permissions |
 
 ## 8. Verified stakeholder sequence
 
 1. Introduce Audience of One using explicitly fictional learner/activity/curriculum data.
    No signed-in/ALM or production-data claim.
-2. Open Developer001. Show the real supplied 40%/45% courses, 57.5% program and goals/
+2. Open Developer001. Show the supplied synthetic 40%/45% courses, 57.5% program and goals/
    skill evidence. Show the actual current optional arrangement, not a promised template.
 3. Switch to Business002 or Manager003. Explain the different signals; Manager has no
    started course and an explicitly enrolled 0% program, not invented Continue learning.
@@ -214,8 +242,9 @@ An unmeasured current viewport/crop is not a 320/360/390/430/768/1024/1280/1440 
 6. Open separate Outline preview. Use Enter/Space to open two sections independently,
    show completed/null progress and HR unavailable detail. Explain that this block
    remains outside the My Hub planner/page composition.
-7. Disclose unmeasured responsive/accessibility areas and current external-shell403/
-   CSP/IMS limits. The core mock experience is not full branded-shell acceptance.
+7. Disclose unmeasured responsive/accessibility areas and remaining CSP/IMS limits.
+   Explain that Phase33's403 was not reproduced in Phase34's four200 probes, not that
+   an external owner has resolved it. Do not claim signed-in or full shell sign-off.
 
 If an outage demonstration is appropriate, coordinate the explicit checkpoints below;
 never stop a service unexpectedly during a stakeholder session.
@@ -241,43 +270,65 @@ No real-outage result should be inferred solely from an injected test.
 
 ## 9. Browser and accessibility evidence
 
-The user chose a documented manual procedure because current agent tools cannot run
-these measurements. All unexecuted checks remain NOT VERIFIED, not accepted by waiver.
+Current agent tools cannot run these measurements. Backend test output, including
+Node v20.20.2, is not browser/viewport/accessibility evidence. Checks without their
+own recorded evidence remain NOT VERIFIED, not accepted by waiver.
 Do not infer a viewport from crop dimensions, a breakpoint or device-pixel ratio.
 Do not use prohibited browser script/CDP/shell workarounds or install a scanner.
 
 ### Exact viewport procedure in a permitted browser
 
-1. Record OS, browser and version. Use existing DevTools device emulation/resizing UI,
-   not an unapproved automation installation. Start at normal browser zoom.
-2. Open the actual My Hub URL and wait for ready. Set 320x740, 360x800, 390x844, 430x932,
-   768x1024, 1024x768, 1280x800 and 1440x900, one at a time.
-3. Read the actual CSS viewport from a supported browser metrics/inspection facility.
-   Requested size fields or screenshot pixels alone are not measurement. If the
-   available UI cannot expose actual values, keep that row NOT VERIFIED.
-4. Review all ten learners at a measured desktop baseline. Include every distinct
-   observed composition and at least heavy002/005/009 at narrow/wide sizes; review
-   a heavy composition and Hero at every size. Do not force identical planner output.
-5. At every case inspect full-page horizontal scrolling, clipping/overlap, long text,
-   card grids, sidebar/mobile dialog transition, Hero navigation/pagination and focus.
-6. Repeat all eight sizes on the populated Outline preview; inspect empty, selection-
-   unavailable and HR unknown-detail states at narrow mobile/tablet/desktop. Expand
-   multiple sections and Show more/fewer; inspect focus and source order.
-7. Save route-specific screenshots and a row containing requested/actual width-height,
-   browser/version, learner/state, screenshot path, PASS/FAIL/NOT VERIFIED and notes.
-   A viewport-sized screenshot does not prove all scrollable content was reviewed.
+These are operator instructions for an approved browser with developer tools, not
+authorization for restricted agent automation.
+
+1. Record OS and the browser's About-menu version string. Start at100% browser zoom.
+   Open a learner URL from section2 and wait for the correct synthetic-ready page.
+2. In an existing Chrome/Edge desktop browser, open Developer Tools through its menu
+   (Command+Option+I on macOS, Control+Shift+I on Windows/Linux). Toggle the device
+   toolbar using its icon or Command+Shift+M/Control+Shift+M while DevTools is focused.
+3. Choose Responsive, enter width320 and height740. Use viewport geometry only:
+   do not override the request origin, user agent, authentication or security policy.
+   Repeat later for360x800,390x844,430x932,768x1024,1024x768,1280x800,1440x900.
+4. Confirm actual CSS dimensions, not merely the entered fields. Where manual Console
+   inspection is approved, select the top localhost page context and read only
+   `window.innerWidth` and `window.innerHeight`. Otherwise use an equivalent supported
+   computed viewport-metrics UI. If measurements are unavailable or differ from the
+   requested size, record the gap/mismatch; do not label that viewport passed.
+5. Reload that learner URL, wait for ready and recheck actual dimensions. Record the
+   current optional block order: valid Gemini output may differ after reload.
+6. Inspect the entire vertical page and any horizontal scroll range: sidebar/dialog
+   transition, Hero cards/Next/Previous/pagination, grids, long text, focus, overlap,
+   clipping, layout shifts and unexpected scrolling. Use keyboard as well as pointer.
+7. Review all ten learners at a measured desktop baseline. Include every distinct
+   observed composition and heavy002/005/009 at narrow/wide sizes; review a heavy
+   composition and Hero at every requested size.
+8. Open the separate Outline preview at each of the eight measured dimensions.
+   Inspect all four examples, populated sections expanded/collapsed, Show more/fewer,
+   the completed/null item, both header-only states and HR unavailable child detail.
+9. In DevTools' command menu, use Capture screenshot for the viewport where supported;
+   save a full-page screenshot separately if useful. Save only reviewed synthetic
+   content to an approved evidence location. Record the actual saved path, requested/
+   actual CSS dimensions, browser/version, URL, learner/state, result and issues.
+   Screenshot pixels, full-page image height and device-pixel ratio are not viewport
+   measurements. Repeat steps3-9 for the remaining dimensions.
 
 ### Automated and visual accessibility procedure
 
-- Use only an existing permitted scanner/browser audit. Record its name/version,
-  exact route/state, rule/severity, affected component/selector, exceptions and fixes.
+- Use only an existing permitted scanner/browser audit, for example the Accessibility
+  category in an already available DevTools Lighthouse panel or an already approved
+  accessibility extension. Do not install a scanner or upload private source/data.
+  Record its name/version, exact route/state, rules, affected component/selector,
+  exceptions and fixes. Preserve actual counts/severity; if the tool does not report
+  severity, say so instead of inventing it.
   Cover shell/navigation, Hero, populated blocks and every Outline state both expanded
   and collapsed. If the audit reloads the page, verify which state it actually scanned.
-- Inspect effective rendered foreground/background colors in existing computed-style
-  tools, including opacity/underlying backgrounds and focus/selected/disabled states.
-  Calculate contrast with an approved existing local tool; save values and ratios.
-  Apply 4.5:1 normal text, 3:1 qualifying large text and meaningful control/focus contrast
-  as applicable. Record inactive-control exemptions rather than inventing a pass.
+- Select each relevant text/control in Elements and inspect its actual Computed styles
+  and effective background, including opacity/underlying layers and focus/selected/
+  disabled states. Use an existing color-picker contrast display or approved local
+  calculator; record foreground, background, font size/weight and the measured ratio.
+  Apply4.5:1 normal text;3:1 large text (at least24 CSSpx normal or18.66 CSSpx bold);
+  and3:1 meaningful non-text control/focus contrast where applicable. Record inactive-
+  control exemptions rather than inventing a pass.
 - Set browser-menu zoom to 200% and record the enabled value. Check wrapping, access to
   controls, keyboard order, cards, clipping and unnecessary horizontal scrolling.
 - Enable reduced motion in a supported browser Rendering/OS accessibility setting.
@@ -286,12 +337,29 @@ Do not use prohibited browser script/CDP/shell workarounds or install a scanner.
 
 ### Actual screen-reader procedure
 
-In a supported environment use an already available screen reader, such as VoiceOver
-on macOS or NVDA on Windows. Record tool/version, browser/version and OS. Navigate
-landmarks, headings and buttons; confirm accessible names, Hero control announcements,
-accordion expanded/collapsed announcements, reading order, hidden content and focus
-after disclosure/Retry/navigation. Note failures and unavailable external shell parts.
-A browser accessibility snapshot is not this session and no certification is implied.
+One supported manual combination is built-in macOS VoiceOver with Safari. Record the
+actual macOS/VoiceOver and Safari versions and any keyboard-navigation setting needed.
+
+1. Open a learner URL and the separate Outline preview in Safari. The operator enables
+   VoiceOver through Accessibility settings or its configured shortcut, commonly
+   Command+F5. Record the enabled tool; do not infer it from an accessibility snapshot.
+2. With the configured VoiceOver modifier (normally Control+Option), use VO+U's rotor
+   to navigate landmarks/headings/buttons and VO+Right Arrow for reading order.
+   Check H1/H2/H3/H4 hierarchy and meaningful button names.
+3. Use VO+Space to activate Hero pagination and two independent section disclosures.
+   Record actual card/status and expanded/collapsed announcements, not expected text
+   copied from this runbook. Collapse a panel and verify its items leave reading order.
+4. Open local Navigation; verify the named dialog, initial Close focus, Tab/Shift+Tab
+   containment and Escape returning focus. Verify focus can then leave the control:
+   modal containment must not become an inescapable keyboard trap.
+5. Use the missing/unknown-learner URL for safe Retry checks. An actual service-outage
+   session requires the separately approved checkpoints in section8, never a surprise
+   server stop. Record spoken error, focus retention and recovery behavior actually seen.
+6. Save observations/tool versions and any failures, including unavailable external
+   shell portions. Disable VoiceOver only as the operator chooses after testing.
+
+NVDA with an approved supported browser is an alternative, but record that actual
+combination and its commands/results. No screen-reader certification is implied.
 
 ## 10. Demonstration dependency limits
 
@@ -300,6 +368,13 @@ The normal branded route still loads the official external header/footer; that
 integration is retained, not replaced with a new shell or optional-auth mode.
 Phase 32 corrects a local asynchronous asset-base race but does not approve remote
 authentication, fix Adobe's origin policy or certify all external shell behavior.
+
+Phase34's public header/footer JS, footer CSS and footer fragment probes returned200;
+the native header/footer were present. This does not establish why Phase33 returned403
+or prove future availability. Fresh CSP string-evaluation blocks and IMS CORS failures
+still need the actual environment/shell owner's review. The [Phase34 report's issue
+handover](exl-academy-phase34-final-signoff.md) is a technical brief, not an externally
+submitted/accepted issue or an assignment to an invented owner.
 
 The separate static Outline preview already demonstrates its local EDS block without
 the remote shell/backend/provider. It is not a shell-free replacement for personalized
