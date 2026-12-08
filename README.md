@@ -122,7 +122,9 @@ learner. If `learner` occurs more than once, the first occurrence wins (the exis
 does not rewrite the URL, remove duplicate parameters or redirect. Retry reads the
 current learner parameter rather than restoring an earlier selection.
 
-See the [current eleven-block audit, design gaps and all ten URL-only testing links](docs/exl-academy-existing-block-audit.md).
+See the [demo runbook](docs/exl-academy-demo-handover.md#source-exl-academy-mock-poc-demo-runbook)
+for all ten learner URLs. The earlier block audit is listed under
+[historical sources](docs/exl-academy-demo-handover.md#historical-sources).
 
 Do not combine demo flags: the existing `mockForYou=1` flow retains precedence. Without
 the new flag, or on a nonlocal hostname, normal My Hub behavior is unchanged.
@@ -155,7 +157,7 @@ It retains actual module references. Phase 18 lets Gemini select any statically 
 name that the backend verifies as available for that learner; Spotlight and Recommendations
 remain unavailable without approved providers. The existing eleven raw block grammars
 remain compatible; the new Hero has its own strict H1/four-cell contract. See the
-[personalization guide](../exl-academy-backend/docs/exl-academy-gemini-personalization.md).
+[personalization guide](../exl-academy-backend/docs/exl-academy-backend-guide.md#source-exl-academy-gemini-personalization).
 `decorateMain` performs normal EDS registration; each real preloaded decorator runs
 once, then `loadSection` finishes section readiness without reloading/redecorating a
 block. This adapter avoids the path-based `loadBlock` on later selections because the
@@ -202,7 +204,7 @@ is not that carousel. Every valid returned block occurrence and its source order
 remain intact, within the unchanged six-instance limit.
 
 The historical Phase 24 implementation and validation report, retained in the baseline
-branch described in the [demo handover](docs/exl-academy-demo-handover.md),
+branch described in the [demo handover](docs/exl-academy-demo-handover.md#source-exl-academy-demo-handover),
 records 190 passing frontend tests, all ten learners at nine native Chrome widths,
 the passing drawer follow-up and actual outage/Retry evidence. It also retains the
 failed capture results for six footer icons resolving to missing local paths; those
@@ -224,9 +226,9 @@ arbitrary three-card truncation or fabricated image/action. The carousel has man
 group navigation, actual page indicators, stable focus, zero/one-card states, exact
 progress and no autoplay. The existing Phase 24 sidebar/URL behavior is unchanged.
 
-See the [exact frontend contract](docs/exl-academy-personalized-hero-frontend-contract.md),
-[backend contract](../exl-academy-backend/docs/exl-academy-personalized-hero-contract.md)
-and [demo handover](docs/exl-academy-demo-handover.md).
+See the [exact frontend contract](docs/exl-academy-demo-handover.md#source-exl-academy-personalized-hero-frontend-contract),
+[backend contract](../exl-academy-backend/docs/exl-academy-backend-guide.md#source-exl-academy-personalized-hero-contract)
+and [demo handover](docs/exl-academy-demo-handover.md#source-exl-academy-demo-handover).
 Current application native checks pass; official shell HTTP403 and the historical
 footer icon issue are separately retained. Captures are learning-surface evidence,
 not complete branded-shell acceptance.
@@ -246,7 +248,7 @@ are not real course/resume/category URLs. No course, activity, image or credenti
 added to the backend. Null metrics stay unavailable, and unassessed skills have no score.
 Current synthetic completion records have no certificate download button.
 
-See the [exact authoring rows, field order, null/status rules and Phase 17 handoff](docs/exl-academy-new-block-frontend-contracts.md).
+See the [exact authoring rows, field order, null/status rules and Phase 17 handoff](docs/exl-academy-demo-handover.md#source-exl-academy-new-block-frontend-contracts).
 Add each block through its container definition and dedicated item model; the shared
 intro model supplies an H2 and optional supporting text. Run `npm run build:json`
 after model changes and `npm test` / `npm run lint` for validation.
@@ -261,7 +263,7 @@ backend-filtered dynamic planning without modifying these blocks or their DOM co
 
 ### Backend-rendered learning contracts (Phase 17)
 
-See the [backend integration and source-availability guide](../exl-academy-backend/docs/exl-academy-backend-block-integration.md).
+See the [backend integration and source-availability guide](../exl-academy-backend/docs/exl-academy-backend-guide.md#source-exl-academy-backend-block-integration).
 The new blocks use the same detached validation/decoration/atomic insertion lifecycle.
 The shared local-asset factory has an API-independent module, preserving retained
 references and existing exports without introducing a second loading strategy.
@@ -277,7 +279,8 @@ source limitations. Normal My Hub without the flag is unaffected.
 
 ### Visual composition (Phase 19)
 
-The [visual composition guide](docs/exl-academy-visual-composition.md) documents the
+The historical visual composition guide, listed under
+[historical sources](docs/exl-academy-demo-handover.md#historical-sources), documents the
 scoped premium learning presentation: one source-ordered section column, responsive
 card grids, 1200px usable width, 16/24/32px gutters, consistent typography/surfaces and
 accessible feedback. Text-only Hero has no image-sized blank area; one/two-item grids
