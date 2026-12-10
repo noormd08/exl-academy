@@ -70,9 +70,10 @@ npm run start:mock-for-you
 aem up --no-open --no-stop-other --html-folder drafts --html-mount /
 ```
 
-Open `http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_001`.
+Open `http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_001`.
 Phase 22 removes the visible learner selector. Manually enter the learner parameter
-and navigate or reload; no profile is selected automatically. The ten fictional profiles
+and navigate or reload, the page generates automatically; no profile is selected automatically.
+Page loading alone never starts a Gemini generation request. The ten fictional profiles
 and the original three profiles' data are unchanged. The available roster is:
 
 | Learner ID | Role | Learning interests |
@@ -110,13 +111,14 @@ See the [activity schema and evidence guide](../exl-academy-backend/README.md#ri
 
 Ready-to-use URLs:
 
-- `http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_001`
-- `http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_004`
-- `http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_007`
-- `http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_010`
+- `http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_001`
+- `http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_004`
+- `http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_007`
+- `http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_010`
 
-Changing the learner parameter and navigating or reloading selects that exact profile.
-A missing, empty, malformed or unknown ID shows a safe error without requesting another
+Changing the learner parameter and navigating or reloading selects that exact profile;
+select **Retry** if shown, or reload.
+A missing, empty, malformed or unknown ID shows a safe error upon that action without requesting another
 learner. If `learner` occurs more than once, the first occurrence wins (the existing
 `URLSearchParams.get` behavior), including an invalid/empty first value. The controller
 does not rewrite the URL, remove duplicate parameters or redirect. Retry reads the
@@ -131,13 +133,48 @@ the new flag, or on a nonlocal hostname, normal My Hub behavior is unchanged.
 These fictional IDs and the URL parameter are only demo profile selectors, **not
 authentication, authorization, signed-in identity or real learner records**.
 
-Only the learner ID is sent to
-`GET http://127.0.0.1:9081/api/mock/learners/{learnerId}/page`, using no-store and request
-cancellation. The backend builds context, calls the Gemini block planner, prepares
+The browser sends the learner ID in the path to
+`POST http://127.0.0.1:9081/api/mock/learners/{learnerId}/page` with the JSON body
+`{"query":"Recommend relevant learning content and next steps for this learner based on the available learning context.","pageContextHistory":{"schemaVersion":1,"pages":[]}}`,
+using no-store and request cancellation. It sends no synthetic learner records. The backend builds
+context, calls the Gemini block planner, prepares
 the backend-owned mandatory Hero plus at most five optional names, populates JSON
 and renders raw EDS sections. Phase 25 returns a strict version-2 page envelope with
 `optionalPlan` separate from the complete indexed rendering plan. No separate browser context
 request, catalog upload, ALM call, frontend progress calculation or fallback layout is used.
+The query expresses the learning request; the independently resolved context describes
+the synthetic learner. The optional page history describes recent browser-observed
+visits, not enrollment or completion. There is no speculative prefetch or generation on hover.
+
+#### Tab-scoped page context
+
+The local synthetic demo stores `exl-academy:page-context:v1` in sessionStorage.
+Selecting a valid learner on the synthetic My Hub URL activates that learner in this tab;
+visits before selection are not recorded. Each of the ten demo IDs has an isolated history
+of at most five visits. Switching IDs changes the active partition; switching back restores
+that partition. Reload or duplicate lifecycle events update the current visit rather than
+adding another; revisiting after another supported page adds a new entry. The 90-day age
+limit is a safety bound, not persistent history. Browser storage failures fall back to
+memory for the current page lifecycle. `pageContext.clear()` in
+[`scripts/page-context.js`](scripts/page-context.js) clears all demo histories; there is
+currently no privacy/settings UI control.
+
+Only these verified local pages are tracked: `/for-you`, `/learning-blocks`, and
+`/course-outline-preview`. Their context contains the exact path, page type, timestamp,
+`browser-observed` provenance and, for the two previews, the matching known visible H1
+when present. No preview content or learner activity is captured. Unknown routes are
+not tracked. Query strings, fragments, raw HTML, form values, credentials, names,
+participant lists and other page data are excluded. History is sent only to the
+synthetic page endpoint after an explicit Generate or Retry action.
+
+The example `/en/premium/cohort/:id`, course and program routes have no verified
+implementation in this checkout and are **not** active adapters. A future adapter
+requires the owning same-origin runtime and an approved, reusable page model or
+intentional public selectors for its ID, title, description, objectives, topics and
+program/course relationships. It must define bounds and provenance in both client and
+server validators before activation; it must never infer membership from a visit or
+make a duplicate ALM request. The current backend has no verified entity mapping for
+these three page types, so it performs no catalog or cohort enrichment.
 The backend needs its existing `GEMINI_API_KEY` and optional `GEMINI_MODEL`; no key is
 put in browser code. Provider/model availability is not established by mocked tests.
 
@@ -328,3 +365,55 @@ supplied ALM access token from its server environment and exposes a loopback-onl
 current-learner API. It is not connected to My Hub. Everyone using that prototype acts as the
 token's learner; it is not multi-user authentication. Goal changes remain deferred: no
 approved goal input/persistence source exists in this project.
+
+## Synthetic cohort and course detail pages
+
+Ten cohort pages (`/cohort/168935`-`/cohort/168944`) and ten course pages
+(`/course/270001`-`/course/270010`) are rendered from two reusable templates, the
+`cohort-detail` and `course-detail` blocks (shared styles in `styles/detail-pages.css`).
+There are no per-page HTML files. All content is synthetic and comes from the backend
+(`GET /api/mock/cohorts/:id` and `GET /api/mock/courses/:id`); the frontend holds no copy.
+`drafts/cohort.plain.html` and `drafts/course.plain.html` show the single-block authoring shell.
+
+On localhost, when a `/cohort/<id>` or `/course/<id>` path has no authored page, the local
+404 shell is replaced by one template block (`mountDetailRoute` in `scripts/detail-pages.js`).
+Known limitation: the HTTP status stays 404 on Edge Delivery Services, so this is a local
+demo mechanism, not a production routing solution. Unknown IDs show a not-found state.
+
+### Backend API origin
+
+All frontend requests (My Hub generation, cohort details, course details) resolve their origin
+through `scripts/api-config.js`. On `localhost`/`127.0.0.1` it stays `http://127.0.0.1:9081`.
+On any other host the origin must be configured with page metadata
+(`exl-api-origin`, rendered as `<meta name="exl-api-origin" content="https://...">`). The value
+must be a bare `https` origin: no credentials, path, query, fragment or loopback host.
+Anything else, or no value, makes the request fail with a clear message and sends nothing; there
+is no default hostname and no credential is held in frontend code. No production backend is
+deployed or named in this repository. The backend must additionally allow the site origin in
+its CORS allow-list (currently only `http://localhost:3000` and `http://127.0.0.1:3000`).
+
+### Production routing for `/cohort/{id}` and `/course/{id}` (assessment, not implemented)
+
+The localhost 404-shell fallback cannot be a deployed route. Documented options (aem.live
+developer docs, checked 2026-12-09):
+
+- **JSON2HTML overlay** (preferred for the public URLs): a path-prefix config entry with a
+  `regex` ID extractor, an `endpoint` using `{{id}}`, and one Mustache template per entity
+  renders each ID as a real page. It needs the config service (overlays are not supported with
+  `fstab.yaml`, which this project uses), a publicly reachable HTTPS endpoint (the worker cannot
+  reach `127.0.0.1`), an admin token to POST the config, and a preview/publish per ID. Unknown
+  IDs are not generated and fall through to the normal 404.
+- **BYOM overlay**: same configuration-service requirement plus a service that returns EDS markup.
+  It is more work than JSON2HTML for this data and is not recommended.
+- **Authored page with `?id=`** (comparison only): works anywhere with HTTP 200, but changes the
+  public URL format.
+- **Folder mapping** is not used: the docs mark it cautionary and it serves HTTP 200 for an
+  unbounded URL space. `paths.json` is not a wildcard route-to-template mechanism.
+
+None of these has been configured or validated against a deployed environment.
+
+Visits feed the existing `sessionStorage` page-context tracker (same key, `schemaVersion: 1`,
+five visits per learner, only after a synthetic learner is selected). A detail visit is stored
+as `detailsStatus: 'unavailable'`, upgraded in place to `'available'` with the verified title
+once the backend returns it, and discarded when the ID is unknown. A visit is an interest
+signal only; it never implies enrollment, completion or progress.

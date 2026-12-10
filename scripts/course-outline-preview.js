@@ -3,6 +3,7 @@ import { parseCourseOutlineEdsSection, MockLearnerPageError } from './mock-learn
 import { COURSE_OUTLINE } from './course-outline-contract.js';
 import { LearningContentError, el, requireContent } from './learning-block-utils.js';
 import { verifyCourseOutline } from '../blocks/cohort-course-outline/cohort-course-outline.js';
+import { startPageContextTracking } from './page-context.js';
 
 const initialized = new WeakMap();
 
@@ -84,5 +85,8 @@ export default function initializeCourseOutlinePreview(main, dependencies = {}) 
 
 if (typeof document !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
   const main = document.querySelector('main[data-course-outline-preview]');
-  if (main) initializeCourseOutlinePreview(main);
+  if (main) {
+    startPageContextTracking(window, document);
+    initializeCourseOutlinePreview(main);
+  }
 }

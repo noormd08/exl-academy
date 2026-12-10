@@ -11,6 +11,8 @@ import {
   loadCSS,
 } from './aem.js';
 import prepareAuthoredLearningBlocks from './learning-blocks.js';
+import { startPageContextTracking } from './page-context.js';
+import { mountDetailRoute } from './detail-pages.js';
 
 export { moveAttributes, moveInstrumentation } from './instrumentation.js';
 
@@ -102,6 +104,11 @@ async function loadEager(doc) {
   document.documentElement.lang = 'en';
   decorateTemplateAndTheme();
   const main = doc.querySelector('main');
+  // Synthetic cohort/course routes have no authored page; the local 404 shell hosts one
+  // reusable template block whose content is loaded by ID from the backend.
+  if (main && window.isErrorPage && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    mountDetailRoute(main, window.location.pathname, doc);
+  }
   if (main) {
     decorateMain(main);
     document.body.classList.add('appear');
@@ -193,6 +200,7 @@ async function loadPage() {
   if (window.hlx.pageLoaded) return;
   window.hlx.pageLoaded = true;
 
+  startPageContextTracking(window, document);
   await loadEager(document);
   await loadLazy(document);
   loadDelayed();

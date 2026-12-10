@@ -1,4 +1,6 @@
-const API = 'http://127.0.0.1:9081/api/mock-for-you';
+import { resolveApiOrigin } from './api-config.js';
+
+const api = () => `${resolveApiOrigin()}/api/mock-for-you`;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -85,7 +87,7 @@ export default function initMockForYou(main) {
     personaInfo.textContent = `Demo learner: ${persona.label}`;
     status.textContent = 'Generating your page…';
     try {
-      const response = await request(API, {
+      const response = await request(api(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ personaId, query: '' }),
@@ -101,7 +103,7 @@ export default function initMockForYou(main) {
   window.addEventListener('popstate', () => {
     if (personas.length) update();
   });
-  request(API).then((data) => {
+  request(api()).then((data) => {
     if (!Array.isArray(data.personas) || !data.personas.length
       || data.personas.some(({ id, label }) => typeof id !== 'string' || typeof label !== 'string')) {
       throw new Error('No demo personas are available.');

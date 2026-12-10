@@ -33,6 +33,231 @@ import * as pocModule29 from '../blocks/pl-todays-plan/pl-todays-plan.js';
 import * as pocModule30 from '../blocks/pl-my-priorities/pl-my-priorities.js';
 import * as pocModule31 from '../blocks/pl-recommended/pl-recommended.js';
 import * as pocModule32 from '../blocks/pl-cohort-readiness/pl-cohort-readiness.js';
+import * as pocModule33 from '../scripts/page-context.js';
+import * as pocModule34 from '../scripts/detail-pages.js';
+import * as pocModule35 from '../blocks/cohort-detail/cohort-detail.js';
+import * as pocModule36 from '../blocks/course-detail/course-detail.js';
+import * as pocModule37 from '../scripts/api-config.js';
+
+describePocSuite('page-context.test.mjs', () => {
+  const { test, mock } = pocModule2;
+  const assert = pocModule0.default;
+  const {
+    createPageContextManager, PAGE_CONTEXT_KEY, recordCurrentPage, startPageContextTracking,
+  } = pocModule33;
+  const id1 = 'DEMO_USER_001';
+  const id2 = 'DEMO_USER_002';
+  const paths = ['/for-you', '/learning-blocks', '/course-outline-preview'];
+  const time = Date.now();
+
+  function storage() {
+    const data = new Map();
+    return {
+      data,
+      getItem: (key) => data.get(key) || null,
+      setItem: (key, value) => data.set(key, value),
+      removeItem: (key) => data.delete(key),
+    };
+  }
+  function manager(store) {
+    return createPageContextManager({ storage: () => store, now: () => time });
+  }
+  function visit(mgr, path) {
+    mgr.recordPage(path, path === '/learning-blocks' ? 'New learning blocks' : undefined);
+  }
+
+  test('tracks only after selection, survives reload and retains five chronological visits', () => {
+    const store = storage();
+    const first = manager(store);
+    visit(first, paths[1]);
+    assert.equal(store.data.size, 0);
+    first.selectLearner(id1);
+    [0, 1, 2, 0, 1, 2].forEach((index) => visit(first, paths[index]));
+    const restored = manager(store);
+    assert.deepEqual(restored.getHistory(id1).pages.map((page) => page.path), [
+      paths[1], paths[2], paths[0], paths[1], paths[2],
+    ]);
+    assert.equal(JSON.parse(store.data.get(PAGE_CONTEXT_KEY)).schemaVersion, 1);
+  });
+
+  test('deduplicates reload callbacks, records revisits and isolates learner partitions', () => {
+    const store = storage();
+    const first = manager(store);
+    first.selectLearner(id1);
+    visit(first, paths[0]);
+    const saved = store.data.get(PAGE_CONTEXT_KEY);
+    visit(first, paths[0]);
+    assert.equal(store.data.get(PAGE_CONTEXT_KEY), saved);
+    visit(first, paths[1]);
+    visit(first, paths[0]);
+    first.selectLearner(id2);
+    visit(first, paths[2]);
+    assert.deepEqual(first.getHistory(id2).pages.map((page) => page.path), [paths[2]]);
+    assert.deepEqual(first.getHistory(id1).pages, []);
+    const restored = manager(store);
+    restored.selectLearner(id1);
+    assert.deepEqual(restored.getHistory(id1).pages.map((page) => page.path), [
+      paths[0], paths[1], paths[0],
+    ]);
+    restored.selectLearner(id2);
+    assert.deepEqual(restored.getHistory(id2).pages.map((page) => page.path), [paths[2]]);
+    restored.clear();
+    assert.equal(store.data.has(PAGE_CONTEXT_KEY), false);
+    assert.deepEqual(restored.getHistory(id2).pages, []);
+  });
+
+  test('handles invalid and unavailable storage without attributing old history', () => {
+    const warning = mock.method(console, 'warn', () => {});
+    try {
+      ['{', '{"schemaVersion":2,"activeLearnerId":null,"histories":{}}'].forEach((raw) => {
+        const store = storage();
+        store.data.set(PAGE_CONTEXT_KEY, raw);
+        const current = manager(store);
+        assert.deepEqual(current.getHistory(id1).pages, []);
+      });
+      const current = createPageContextManager({ storage: () => { throw new Error('denied'); }, now: () => time });
+      current.selectLearner(id1);
+      visit(current, paths[1]);
+      assert.equal(current.getHistory(id1).pages.length, 1);
+      assert.ok(warning.mock.calls.length > 0);
+    } finally {
+      warning.mock.restore();
+    }
+  });
+
+  test('recognizes only implemented local pages and activates scope from the My Hub URL', () => {
+    const store = storage();
+    const current = manager(store);
+    const doc = { querySelector: () => ({ textContent: 'New learning blocks' }) };
+    const view = { location: new URL('http://localhost:3000/learning-blocks?token=private#fragment') };
+    recordCurrentPage(view, doc, current);
+    view.location = new URL(`http://localhost:3000/for-you?mockLearnerPage=1&learner=${id1}`);
+    recordCurrentPage(view, doc, current);
+    view.location = new URL('http://localhost:3000/learning-blocks?token=private#fragment');
+    recordCurrentPage(view, doc, current);
+    view.location = new URL('http://localhost:3000/en/premium/cohort/168935');
+    recordCurrentPage(view, doc, current);
+    view.location = new URL('https://outside.example/learning-blocks');
+    recordCurrentPage(view, doc, current);
+    assert.deepEqual(current.getHistory(id1).pages.map((page) => page.path), [paths[0], paths[1]]);
+    assert.equal(current.getHistory(id1).pages[1].title, 'New learning blocks');
+    assert.doesNotMatch(JSON.stringify(current.getHistory(id1)), /private|168935/);
+  });
+
+  test('pageshow and Back/Forward update the current visit without duplicating callbacks', () => {
+    const current = manager(storage());
+    const handlers = {};
+    const view = {
+      location: new URL(`http://localhost:3000/for-you?mockLearnerPage=1&learner=${id1}`),
+      addEventListener: (name, callback) => { handlers[name] = callback; },
+    };
+    const doc = { querySelector: () => ({ textContent: 'New learning blocks' }) };
+    startPageContextTracking(view, doc, current);
+    handlers.pageshow();
+    view.location = new URL('http://localhost:3000/learning-blocks');
+    handlers.popstate();
+    handlers.pageshow();
+    view.location = new URL('http://localhost:3000/for-you');
+    handlers.popstate();
+    assert.deepEqual(current.getHistory(id1).pages.map((page) => page.path), [
+      paths[0], paths[1], paths[0],
+    ]);
+  });
+
+  test('a restored page refreshes its stale in-memory scope and preserves another learner history', () => {
+    const store = storage();
+    const oldPage = manager(store);
+    const handlers = {};
+    const view = {
+      location: new URL(`http://localhost:3000/for-you?mockLearnerPage=1&learner=${id1}`),
+      addEventListener: (name, callback) => { handlers[name] = callback; },
+    };
+    const doc = { querySelector: () => null };
+    startPageContextTracking(view, doc, oldPage);
+    const newerPage = manager(store);
+    newerPage.selectLearner(id2);
+    visit(newerPage, paths[1]);
+    view.location = new URL('http://localhost:3000/course-outline-preview');
+    handlers.pageshow();
+    assert.deepEqual(oldPage.getHistory(id1).pages, []);
+    assert.deepEqual(oldPage.getHistory(id2).pages.map((page) => page.path), [paths[1], paths[2]]);
+    oldPage.selectLearner(id1);
+    assert.deepEqual(oldPage.getHistory(id1).pages.map((page) => page.path), [paths[0]]);
+  });
+
+  test('a failed storage write discards stale persisted scope and retains only in-memory state', () => {
+    const warning = mock.method(console, 'warn', () => {});
+    try {
+      const store = storage();
+      const initial = manager(store);
+      initial.selectLearner(id1);
+      visit(initial, paths[0]);
+      const current = manager(store);
+      current.getHistory(id1);
+      store.setItem = () => { throw new Error('quota'); };
+      current.selectLearner(id2);
+      visit(current, paths[1]);
+      current.refresh();
+      assert.deepEqual(current.getHistory(id2).pages.map((page) => page.path), [paths[1]]);
+      assert.equal(store.data.has(PAGE_CONTEXT_KEY), false);
+      assert.deepEqual(manager(store).getHistory(id1).pages, []);
+    } finally {
+      warning.mock.restore();
+    }
+  });
+
+  test('does not store unexpected visible title text or unknown routes', () => {
+    const current = manager(storage());
+    current.selectLearner(id1);
+    current.recordPage('/learning-blocks', 'private@example.test <script>');
+    current.recordPage('/en/premium/course/123', 'Unverified course');
+    assert.deepEqual(
+      current.getHistory(id1).pages.map(({ pageType, title }) => ({ pageType, title })),
+      [{ pageType: 'learning-blocks-preview', title: undefined }],
+    );
+    current.recordPage('/learning-blocks', 'New learning blocks');
+    assert.equal(current.getHistory(id1).pages.length, 2);
+  });
+
+  test('the My Hub request sends only the active learner history', async () => {
+    const original = globalThis.sessionStorage;
+    globalThis.sessionStorage = storage();
+    const { pageContext } = pocModule33;
+    try {
+      pageContext.clear();
+      pageContext.selectLearner(id1);
+      visit(pageContext, paths[1]);
+      let payload;
+      await pocModule4.requestMockLearnerPage(id1, {
+        fetchImpl: async (url, options) => {
+          payload = JSON.parse(options.body);
+          return {
+            ok: true,
+            json: async () => ({
+              schemaVersion: 2,
+              demoOnly: true,
+              source: 'synthetic-demo',
+              optionalPlan: { schemaVersion: 1, blocks: [] },
+              sections: [{
+                planIndex: 0,
+                block: 'personalized-hero-carousel',
+                html: 'controlled',
+              }],
+              omittedSections: [],
+            }),
+          };
+        },
+      });
+      assert.deepEqual(payload.pageContextHistory.pages.map((page) => page.path), [paths[1]]);
+      pageContext.selectLearner(id2);
+      assert.deepEqual(pageContext.getHistory(id1).pages, []);
+    } finally {
+      pageContext.clear();
+      if (original === undefined) delete globalThis.sessionStorage;
+      else globalThis.sessionStorage = original;
+    }
+  });
+});
 
 describePocSuite('course-outline.test.mjs', () => {
   const assert = pocModule0.default;
@@ -1443,6 +1668,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
   const prepareLocalEdsAssets = pocModule10.default;
   const { PERSONALIZED_HERO } = pocModule12;
   const { DEMO_LEARNERS } = pocModule4;
+  const { DEFAULT_FOR_YOU_QUERY } = pocModule4;
   const { MockLearnerPageError } = pocModule4;
   const { isMockLearnerPageEnabled } = pocModule4;
   const { requestMockLearnerPage } = pocModule4;
@@ -1544,7 +1770,12 @@ describePocSuite('mock-learner-page.test.mjs', () => {
   }
 
   function retryButton(main) {
-    return findTag(pageControls(main), 'button');
+    return pageControls(main).querySelectorAll('*').find((node) => node.tagName === 'BUTTON' && node.textContent === 'Retry');
+  }
+
+  // Generation starts automatically on mount; only the controls must exist.
+  function startPage(main) {
+    assert.ok(pageControls(main));
   }
 
   function focusRetry(retry) {
@@ -1577,7 +1808,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
   }
 
   beforeEach(() => {
-    const location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_001');
+    const location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_001');
     globalThis.window = {
       location,
       matchMedia: () => ({ matches: false, addEventListener: () => {} }),
@@ -1595,13 +1826,13 @@ describePocSuite('mock-learner-page.test.mjs', () => {
   });
 
   test('new opt-in is local only and preserves the existing custom-demo precedence', () => {
-    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub?mockLearnerPage=1')), true);
-    assert.equal(isMockLearnerPageEnabled(new URL('http://127.0.0.1:3000/my-hub?mockLearnerPage=1')), true);
-    assert.equal(isMockLearnerPageEnabled(new URL('https://example.test/my-hub?mockLearnerPage=1')), false);
-    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub')), false);
-    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub?learner=DEMO_USER_010')), false);
-    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub?mockLearnerPage=0&learner=DEMO_USER_004')), false);
-    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/my-hub?mockLearnerPage=1&mockForYou=1')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/for-you?mockLearnerPage=1')), true);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://127.0.0.1:3000/for-you?mockLearnerPage=1')), true);
+    assert.equal(isMockLearnerPageEnabled(new URL('https://example.test/for-you?mockLearnerPage=1')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/for-you')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/for-you?learner=DEMO_USER_010')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/for-you?mockLearnerPage=0&learner=DEMO_USER_004')), false);
+    assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/for-you?mockLearnerPage=1&mockForYou=1')), false);
   });
 
   test('all ten URL profiles flow through the existing API utility and reload independently', async () => {
@@ -1609,7 +1840,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     assert.deepEqual(DEMO_LEARNERS.map(({ id }) => id), expectedIds);
     for (let index = 0; index < DEMO_LEARNERS.length; index += 1) {
       const { id, label } = DEMO_LEARNERS[index];
-      window.location = new URL(`http://localhost:3000/my-hub?mockLearnerPage=1&learner=${id}&campaign=demo#learning`);
+      window.location = new URL(`http://localhost:3000/for-you?mockLearnerPage=1&learner=${id}&campaign=demo#learning`);
       const calls = [];
       const main = document.createElement('main');
       // eslint-disable-next-line no-await-in-loop
@@ -1625,6 +1856,8 @@ describePocSuite('mock-learner-page.test.mjs', () => {
         parseSection: controlledSection,
       });
       // eslint-disable-next-line no-await-in-loop
+      startPage(main);
+      // eslint-disable-next-line no-await-in-loop
       await controller.ready;
       assert.equal(main.dataset.mockLearnerState, 'ready');
       assert.equal(main.querySelectorAll('*').some((node) => node.classList.contains('mock-learner-page-controls')), false);
@@ -1632,14 +1865,18 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       assert.equal(calls.length, 1);
       assert.equal(calls[0].url, `http://127.0.0.1:9081/api/mock/learners/${id}/page`);
       assert.equal(calls[0].options.cache, 'no-store');
-      assert.equal(calls[0].options.method, 'GET');
-      assert.equal(calls[0].options.body, undefined);
+      assert.equal(calls[0].options.method, 'POST');
+      assert.equal(calls[0].options.headers['Content-Type'], 'application/json');
+      const body = JSON.parse(calls[0].options.body);
+      assert.equal(body.query, DEFAULT_FOR_YOU_QUERY);
+      assert.equal(body.pageContextHistory.schemaVersion, 1);
+      assert.deepEqual(body.pageContextHistory.pages.map((page) => page.path), ['/for-you']);
       assert.equal(window.location.searchParams.get('campaign'), 'demo');
       assert.equal(window.location.hash, '#learning');
     }
   });
 
-  test('page utility sends only the learner selection with no-store and cancellation', async () => {
+  test('page utility sends the generic query without learner context, with no-store and cancellation', async () => {
     const controller = new AbortController();
     const calls = [];
     const response = responseFor();
@@ -1652,7 +1889,16 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     });
     assert.equal(result, response);
     assert.equal(calls[0].url, 'http://127.0.0.1:9081/api/mock/learners/DEMO_USER_002/page');
-    assert.deepEqual(calls[0].options, { method: 'GET', cache: 'no-store', signal: controller.signal });
+    assert.deepEqual(calls[0].options, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: 'Recommend relevant learning content and next steps for this learner based on the available learning context.',
+        pageContextHistory: { schemaVersion: 1, pages: [] },
+      }),
+      cache: 'no-store',
+      signal: controller.signal,
+    });
   });
 
   test('page utility rejects unknown learner selection without fetching', async () => {
@@ -1739,7 +1985,6 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     const controller = await first;
     await new Promise((resolve) => { setTimeout(resolve, 0); });
     assert.equal(findTag(main, 'select'), undefined);
-    assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
     assert.equal(main.dataset.mockLearnerState, 'loading');
     assert.equal(pageResults(main).children.length, 0);
     finishDecoration();
@@ -1763,7 +2008,10 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       }),
       parseSection: controlledSection,
     });
-    window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_002');
+    startPage(main);
+    const earlier = controller.ready;
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_002');
     const reloading = controller.load(window.location.searchParams.get('learner'));
     assert.equal(requests[0].signal.aborted, true);
     assert.equal(pageResults(main).children.length, 0);
@@ -1771,13 +2019,13 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     await reloading;
     assert.equal(pageResults(main).children[0].children[0].textContent, 'Business result');
     requests[0].resolve(responseFor('cards', 'Stale Developer result'));
-    await controller.ready;
+    await earlier;
     assert.equal(pageResults(main).children[0].children[0].textContent, 'Business result');
     assert.equal(window.location.search.includes('learner=DEMO_USER_002'), true);
   });
 
   test('a URL-selected reload preserves query flags and ignores earlier delayed decoration', async () => {
-    window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&campaign=demo&learner=DEMO_USER_004&learner=DEMO_USER_005#learning');
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&campaign=demo&learner=DEMO_USER_004&learner=DEMO_USER_005#learning');
     let finishEarlierDecoration;
     let earlierDecorationStarted;
     const started = new Promise((resolve) => { earlierDecorationStarted = resolve; });
@@ -1798,11 +2046,13 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       requestPage: async (id) => responseFor('cards', id),
       parseSection: controlledSection,
     });
+    startPage(main);
+    const earlier = controller.ready;
     await started;
-    window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&campaign=demo&learner=DEMO_USER_007&learner=DEMO_USER_010#learning');
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&campaign=demo&learner=DEMO_USER_007&learner=DEMO_USER_010#learning');
     await controller.load(window.location.searchParams.get('learner'));
     finishEarlierDecoration();
-    await controller.ready;
+    await earlier;
     assert.equal(main.dataset.mockLearnerState, 'ready');
     assert.equal(pageResults(main).children[0].children[0].textContent, 'DEMO_USER_007');
     assert.deepEqual(window.location.searchParams.getAll('learner'), ['DEMO_USER_007', 'DEMO_USER_010']);
@@ -1828,6 +2078,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
         return controlledSection(...args);
       },
     });
+    startPage(main);
     await controller.ready;
     const retry = retryButton(main);
     assert.equal(main.dataset.mockLearnerState, 'error');
@@ -1855,6 +2106,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
         throw new MockLearnerPageError('Service unavailable.');
       },
     });
+    startPage(main);
     await controller.ready;
     const retry = retryButton(main);
     focusRetry(retry);
@@ -1878,6 +2130,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
         return new Promise((resolve, reject) => { rejectPending = reject; });
       },
     });
+    startPage(main);
     await controller.ready;
     const retry = retryButton(main);
     focusRetry(retry);
@@ -1902,9 +2155,10 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       },
       parseSection: controlledSection,
     });
+    startPage(main);
     await controller.ready;
     assert.equal(main.dataset.mockLearnerState, 'error');
-    window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_010&campaign=demo#learning');
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_010&campaign=demo#learning');
     const { href } = window.location;
     retryButton(main).dispatch('click');
     await controller.load('DEMO_USER_010');
@@ -1928,10 +2182,11 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       requestPage: async () => response,
       parseSection: () => { throw new Error('No omitted section may be parsed'); },
     });
+    startPage(main);
     await controller.ready;
     assert.equal(main.dataset.mockLearnerState, 'error');
     assert.equal(pageResults(main).children.length, 0);
-    assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
+    assert.equal(findTag(main, 'h1'), undefined);
     assert.equal(retryButton(main).hidden, false);
   });
 
@@ -1939,7 +2194,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     const ids = [null, '', ' ', 'DEMO_USER_000', 'DEMO_USER_011', 'DEMO_USER_999', 'DEMO_USER_04', '../mocks/learners.mock.json'];
     for (let index = 0; index < ids.length; index += 1) {
       const id = ids[index];
-      window.location = new URL('http://localhost:3000/my-hub?mockLearnerPage=1');
+      window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1');
       if (id !== null) window.location.searchParams.set('learner', id);
       let requested = false;
       const main = document.createElement('main');
@@ -1948,6 +2203,8 @@ describePocSuite('mock-learner-page.test.mjs', () => {
         prepareAssets: async () => ({ decorate: async () => {} }),
         requestPage: async () => { requested = true; },
       });
+      // eslint-disable-next-line no-await-in-loop
+      startPage(main);
       // eslint-disable-next-line no-await-in-loop
       await controller.ready;
       assert.equal(requested, false);
@@ -1970,7 +2227,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     ];
     for (let index = 0; index < cases.length; index += 1) {
       const [query, expected] = cases[index];
-      window.location = new URL(`http://localhost:3000/my-hub?mockLearnerPage=1&${query}`);
+      window.location = new URL(`http://localhost:3000/for-you?mockLearnerPage=1&${query}`);
       const calls = [];
       const main = document.createElement('main');
       // eslint-disable-next-line no-await-in-loop
@@ -1979,6 +2236,8 @@ describePocSuite('mock-learner-page.test.mjs', () => {
         requestPage: async (id) => { calls.push(id); return responseFor('cards', id); },
         parseSection: controlledSection,
       });
+      // eslint-disable-next-line no-await-in-loop
+      startPage(main);
       // eslint-disable-next-line no-await-in-loop
       await controller.ready;
       assert.deepEqual(calls, expected ? [expected] : []);
@@ -1994,6 +2253,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       requestPage: async () => responseFor(),
       parseSection: controlledSection,
     });
+    startPage(main);
     await controller.ready;
     assert.equal(main.dataset.mockLearnerState, 'error');
     assert.equal(pageResults(main).children.length, 0);
@@ -2016,13 +2276,14 @@ describePocSuite('mock-learner-page.test.mjs', () => {
         return controlledSection(section, doc);
       },
     });
+    startPage(main);
     await controller.ready;
     assert.equal(heroAttempts, 1);
     assert.equal(optionalAttempts, 0);
     assert.equal(decorations, 0);
     assert.equal(main.dataset.mockLearnerState, 'error');
     assert.equal(pageResults(main).children.length, 0);
-    assert.equal(findTag(main, 'h1').textContent, 'Personalized Learning - Synthetic Demo');
+    assert.equal(findTag(main, 'h1'), undefined);
   });
 
   test('explicit empty optional plan permits only the supplied mandatory Hero, never frontend insertion', () => {
@@ -2059,10 +2320,10 @@ describePocSuite('mock-learner-page.test.mjs', () => {
 
   test('ordinary, nonlocal and custom-demo URLs never mount the dashboard shell or request a page', async () => {
     const urls = [
-      'http://localhost:3000/my-hub',
-      'http://localhost:3000/my-hub?learner=DEMO_USER_010',
-      'http://localhost:3000/my-hub?mockLearnerPage=1&mockForYou=1&learner=DEMO_USER_010',
-      'https://example.test/my-hub?mockLearnerPage=1&learner=DEMO_USER_010',
+      'http://localhost:3000/for-you',
+      'http://localhost:3000/for-you?learner=DEMO_USER_010',
+      'http://localhost:3000/for-you?mockLearnerPage=1&mockForYou=1&learner=DEMO_USER_010',
+      'https://example.test/for-you?mockLearnerPage=1&learner=DEMO_USER_010',
     ];
     for (let index = 0; index < urls.length; index += 1) {
       window.location = new URL(urls[index]);
@@ -2089,6 +2350,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       }),
       parseSection: controlledSection,
     });
+    startPage(main);
     await controller.ready;
     assert.equal(main.dataset.mockLearnerState, 'ready');
     const renderedNames = pageResults(main).children
@@ -2323,7 +2585,7 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
       addEventListener: (type, callback) => { assert.equal(type, 'change'); widthChange = callback; },
     };
     const view = {
-      location: new URL('http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_004&learner=DEMO_USER_010&keep=demo#learning'),
+      location: new URL('http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_004&learner=DEMO_USER_010&keep=demo#learning'),
       matchMedia: (query) => {
         assert.equal(query, '(min-width: 900px)');
         return desktopWidth;
@@ -2353,12 +2615,12 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
     const links = root.querySelectorAll('a');
     assert.equal(links.length, 2);
     links.forEach((link) => {
-      assert.equal(link.textContent, 'My Hub');
+      assert.equal(link.textContent, 'Your Learning');
       assert.equal(link.getAttribute('aria-current'), 'page');
       assert.equal(link.getAttribute('href'), view.location.href);
     });
     root.querySelectorAll('nav').forEach((nav) => {
-      assert.equal(nav.getAttribute('aria-label'), 'My Hub navigation');
+      assert.equal(nav.getAttribute('aria-label'), 'Your Learning navigation');
       assert.deepEqual(nav.querySelectorAll('.mock-my-hub-static').map((item) => item.textContent), [
         'My Learning', 'My Achievements', 'Premium Search', 'Instructor View', 'Help Center',
       ]);
@@ -2459,7 +2721,7 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
 
   test('My Hub links retain the complete current URL without normalizing or changing learner parameters', () => {
     const { root, view } = environment();
-    view.location = new URL('http://localhost:3000/my-hub?keep=second&mockLearnerPage=1&learner=DEMO_USER_009&learner=DEMO_USER_001#preserved');
+    view.location = new URL('http://localhost:3000/for-you?keep=second&mockLearnerPage=1&learner=DEMO_USER_009&learner=DEMO_USER_001#preserved');
     const { href } = view.location;
     root.querySelectorAll('a').forEach((link) => {
       link.dispatch('click');
@@ -2482,7 +2744,7 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
     assert.equal(new Set(ids).size, ids.length);
     [root, second.root].forEach((shell) => {
       const dialog = shell.querySelector('dialog');
-      assert.equal(doc.getElementById(dialog.getAttribute('aria-labelledby')).textContent, 'My Hub navigation');
+      assert.equal(doc.getElementById(dialog.getAttribute('aria-labelledby')).textContent, 'Your Learning navigation');
       assert.equal(shell.querySelector('aside').getAttribute('style'), null);
     });
   });
@@ -2973,5 +3235,263 @@ describePocSuite('pl-hub.test.mjs', () => {
     assert.deepEqual(inProgressItems(items).map(({ loId }) => loId), [
       'course:high', 'course:low',
     ]);
+  });
+});
+
+describePocSuite('detail-pages.test.mjs', () => {
+  const { test } = pocModule2;
+  const assert = pocModule0.default;
+  const { createDocument } = pocModule7;
+  const { createPageContextManager } = pocModule33;
+  const {
+    detailRoute, fetchDetail, loadDetailBlock, mountDetailRoute, BANNER,
+  } = pocModule34;
+  const cohortModule = pocModule35;
+  const courseModule = pocModule36;
+  const time = Date.now();
+  const learner = 'DEMO_USER_001';
+
+  const cohortPayload = (prerequisites = []) => ({
+    schemaVersion: 1,
+    demoOnly: true,
+    source: 'synthetic-demo',
+    entityType: 'cohort',
+    cohort: {
+      id: '168935',
+      title: 'Synthetic Cohort',
+      shortDescription: 'Short.',
+      description: 'Long.',
+      purpose: 'Purpose.',
+      audience: 'Audience.',
+      expectations: ['Attend'],
+      category: 'Content',
+      status: 'COMPLETED',
+      startDate: '2026-03-02',
+      endDate: '2026-04-10',
+      duration: { value: 6, unit: 'weeks' },
+      deliveryFormat: 'Virtual',
+      learningObjectives: ['Objective'],
+      skills: ['Skill'],
+      topics: ['Topic'],
+      prerequisites,
+      programId: null,
+      courseIds: ['270001'],
+      schedule: [{ weeks: 'Weeks 1-3', courseId: '270001', focus: 'Practice' }],
+    },
+    program: null,
+    courses: [{
+      id: '270001', title: 'Course One', shortDescription: 'C.', duration: { value: 60, unit: 'minutes' }, difficultyLevel: 'Beginner',
+    }],
+  });
+  const coursePayload = () => ({
+    schemaVersion: 1,
+    demoOnly: true,
+    source: 'synthetic-demo',
+    entityType: 'course',
+    course: {
+      id: '270001',
+      title: 'Course One',
+      shortDescription: 'C.',
+      description: 'Long.',
+      audience: 'Audience.',
+      category: 'Content',
+      difficultyLevel: 'Beginner',
+      duration: { value: 60, unit: 'minutes' },
+      deliveryFormat: 'Virtual',
+      learningObjectives: ['Objective'],
+      skills: ['Skill'],
+      topics: ['Topic'],
+      modules: [{
+        id: 'module-1', title: 'Module', description: 'M.', topics: ['T'],
+      }],
+    },
+    prerequisites: [],
+    cohorts: [{
+      id: '168935', title: 'Synthetic Cohort', shortDescription: 'S.', status: 'COMPLETED', startDate: '2026-03-02',
+    }],
+  });
+  const respond = (status, body) => async () => ({
+    ok: status < 400, status, json: async () => body,
+  });
+  function store() {
+    const data = new Map();
+    return {
+      data,
+      getItem: (key) => data.get(key) || null,
+      setItem: (key, value) => data.set(key, value),
+      removeItem: (key) => data.delete(key),
+    };
+  }
+  const tracker = () => {
+    const manager = createPageContextManager({ storage: () => store(), now: () => time });
+    manager.selectLearner(learner);
+    return manager;
+  };
+  const texts = (node, selector) => node.querySelectorAll(selector).map((item) => item.textContent);
+
+  test('parses only six-digit cohort and course routes', () => {
+    for (let i = 0; i < 10; i += 1) {
+      assert.deepEqual(detailRoute(`/cohort/${168935 + i}`), { type: 'cohort', id: String(168935 + i) });
+      assert.deepEqual(detailRoute(`/course/${270001 + i}`), { type: 'course', id: String(270001 + i) });
+    }
+    ['/cohort/1689', '/cohort/168935/', '/cohort/abc123', '/program/168935', '/cohort/168935?x=1', undefined]
+      .forEach((path) => assert.equal(detailRoute(path), null));
+  });
+
+  test('fetchDetail maps 404, errors, network failure and mismatched payloads', async () => {
+    assert.equal((await fetchDetail('cohort', '168935', { fetchImpl: respond(404, {}) })).status, 'not-found');
+    assert.equal((await fetchDetail('cohort', '168935', { fetchImpl: respond(500, {}) })).status, 'error');
+    assert.equal((await fetchDetail('cohort', '168935', { fetchImpl: async () => { throw new Error('x'); } })).status, 'error');
+    assert.equal((await fetchDetail('course', '270001', { fetchImpl: respond(200, cohortPayload()) })).status, 'error');
+    assert.equal((await fetchDetail('cohort', '168936', { fetchImpl: respond(200, cohortPayload()) })).status, 'error');
+    const calls = [];
+    const ok = await fetchDetail('cohort', '168935', { fetchImpl: async (url) => { calls.push(url); return respond(200, cohortPayload())(); } });
+    assert.equal(ok.status, 'ok');
+    assert.deepEqual(calls, ['http://127.0.0.1:9081/api/mock/cohorts/168935']);
+  });
+
+  test('renders cohort and course templates with synthetic labelling, links and the shared banner', async () => {
+    const doc = createDocument();
+    const cohortBlock = doc.createElement('div');
+    await loadDetailBlock(cohortBlock, 'cohort', cohortModule.renderCohort, {
+      doc, pathname: '/cohort/168935', fetchImpl: respond(200, cohortPayload()), manager: tracker(),
+    });
+    assert.deepEqual(texts(cohortBlock, 'h1'), ['Synthetic Cohort']);
+    assert.ok(cohortBlock.textContent.includes('Synthetic demo cohort'));
+    assert.ok(cohortBlock.textContent.includes('No prerequisites required.'));
+    assert.ok(cohortBlock.textContent.includes('Not part of a learning program'));
+    assert.deepEqual(cohortBlock.querySelectorAll('a').map((a) => a.getAttribute('href')), ['/', '/course/270001', '/course/270001']);
+    const courseBlock = doc.createElement('div');
+    await loadDetailBlock(courseBlock, 'course', courseModule.renderCourse, {
+      doc, pathname: '/course/270001', fetchImpl: respond(200, coursePayload()), manager: tracker(),
+    });
+    assert.ok(courseBlock.textContent.includes('Synthetic demo course'));
+    assert.ok(courseBlock.querySelectorAll('a').some((a) => a.getAttribute('href') === '/cohort/168935'));
+    [cohortBlock, courseBlock].forEach((block) => {
+      const [aside] = block.querySelectorAll('aside');
+      assert.deepEqual(texts(aside, 'h2'), [BANNER.heading]);
+      assert.deepEqual(texts(aside, 'p'), [BANNER.description]);
+      assert.equal(aside.querySelectorAll('button, a').length, 0);
+    });
+  });
+
+  test('shows loading, not-found and error states without rendering details', async () => {
+    const doc = createDocument();
+    const block = doc.createElement('div');
+    let release;
+    const pending = loadDetailBlock(block, 'cohort', cohortModule.renderCohort, {
+      doc,
+      pathname: '/cohort/168935',
+      manager: tracker(),
+      fetchImpl: () => new Promise((resolve) => { release = resolve; }),
+    });
+    assert.ok(block.textContent.includes('Loading cohort details'));
+    release({ ok: false, status: 500, json: async () => ({}) });
+    assert.equal(await pending, 'error');
+    assert.ok(block.textContent.includes('could not be loaded'));
+    assert.equal(block.querySelectorAll('h1').length, 0);
+    assert.equal(await loadDetailBlock(block, 'cohort', cohortModule.renderCohort, {
+      doc, pathname: '/cohort/999999', fetchImpl: respond(404, {}), manager: tracker(),
+    }), 'not-found');
+    assert.ok(block.textContent.includes('could not be found'));
+    assert.equal(await loadDetailBlock(block, 'course', courseModule.renderCourse, {
+      doc, pathname: '/cohort/168935', fetchImpl: respond(200, {}), manager: tracker(),
+    }), 'not-found');
+  });
+
+  test('mounts one reusable template block into the 404 shell', () => {
+    const doc = createDocument();
+    const main = doc.createElement('main');
+    main.className = 'error';
+    main.append(doc.createElement('svg'));
+    assert.equal(mountDetailRoute(main, '/course/270003', doc), true);
+    assert.equal(main.classList.contains('error'), false);
+    assert.equal(main.querySelectorAll('.course-detail').length, 1);
+    assert.equal(main.querySelectorAll('svg').length, 0);
+    assert.equal(mountDetailRoute(main, '/unknown', doc), false);
+  });
+
+  test('records detail visits as unavailable, enriches in place, and discards unknown IDs', () => {
+    const store1 = store();
+    const manager = createPageContextManager({ storage: () => store1, now: () => time });
+    manager.selectLearner(learner);
+    manager.recordPage('/cohort/168935', 'ignored heading');
+    let [page] = manager.getHistory(learner).pages;
+    assert.deepEqual(Object.keys(page), ['path', 'pageType', 'entityType', 'entityId', 'detailsStatus', 'visitedAt', 'source']);
+    assert.equal(page.detailsStatus, 'unavailable');
+    manager.enrichPage('/cohort/168935', 'Synthetic Cohort');
+    manager.recordPage('/cohort/168935');
+    const { pages } = manager.getHistory(learner);
+    assert.equal(pages.length, 1);
+    [page] = pages;
+    assert.equal(page.detailsStatus, 'available');
+    assert.equal(page.title, 'Synthetic Cohort');
+    manager.recordPage('/course/999999');
+    manager.discardPage('/course/999999');
+    assert.deepEqual(manager.getHistory(learner).pages.map((item) => item.path), ['/cohort/168935']);
+    manager.enrichPage('/course/270001', 'Course One');
+    assert.equal(manager.getHistory(learner).pages.length, 1);
+  });
+
+  test('keeps five detail visits per learner and isolates learners', () => {
+    const manager = createPageContextManager({ storage: () => store(), now: () => time });
+    manager.selectLearner(learner);
+    ['/cohort/168935', '/course/270001', '/cohort/168936', '/course/270002', '/cohort/168937', '/course/270003']
+      .forEach((path) => manager.recordPage(path));
+    assert.deepEqual(manager.getHistory(learner).pages.map((item) => item.path), [
+      '/course/270001', '/cohort/168936', '/course/270002', '/cohort/168937', '/course/270003',
+    ]);
+    manager.selectLearner('DEMO_USER_002');
+    assert.deepEqual(manager.getHistory('DEMO_USER_002').pages, []);
+    assert.deepEqual(manager.getHistory(learner).pages, []);
+  });
+
+  test('rejects forged stored detail entries on restore', () => {
+    const shared = store();
+    const manager = createPageContextManager({ storage: () => shared, now: () => time });
+    manager.selectLearner(learner);
+    manager.recordPage('/cohort/168935');
+    const stored = JSON.parse(shared.getItem('exl-academy:page-context:v1'));
+    stored.histories[learner][0].summary = 'injected';
+    shared.setItem('exl-academy:page-context:v1', JSON.stringify(stored));
+    const restored = createPageContextManager({ storage: () => shared, now: () => time });
+    assert.deepEqual(restored.getHistory(learner).pages, []);
+  });
+});
+
+describePocSuite('api-config.test.mjs', () => {
+  const { test } = pocModule2;
+  const assert = pocModule0.default;
+  const { resolveApiOrigin, parseApiOrigin, ApiConfigError } = pocModule37;
+  const doc = (content) => ({
+    querySelector: (selector) => (selector === 'meta[name="exl-api-origin"]' && content !== undefined
+      ? { getAttribute: () => content } : null),
+  });
+
+  test('local hosts keep the existing local backend and ignore configured origins', () => {
+    ['localhost', '127.0.0.1'].forEach((hostname) => {
+      assert.equal(resolveApiOrigin({ location: { hostname }, doc: doc('https://api.example.com') }), 'http://127.0.0.1:9081');
+    });
+  });
+
+  test('deployed hosts use only a validated https origin and never fall back to loopback', () => {
+    const location = { hostname: 'main--exl-academy--noormd08.aem.live' };
+    assert.equal(resolveApiOrigin({ location, doc: doc('https://api.example.com') }), 'https://api.example.com');
+    assert.equal(resolveApiOrigin({ location, doc: doc('https://api.example.com:8443') }), 'https://api.example.com:8443');
+    assert.throws(() => resolveApiOrigin({ location, doc: doc(undefined) }), ApiConfigError);
+    assert.throws(() => resolveApiOrigin({ location, doc: doc('') }), ApiConfigError);
+  });
+
+  test('rejects non-origin, insecure, credentialed and loopback values', () => {
+    [
+      'http://api.example.com', 'https://api.example.com/', 'https://api.example.com/v1',
+      'https://user:pw@api.example.com', 'https://api.example.com?x=1', 'https://api.example.com#x',
+      'https://127.0.0.1:9081', 'https://localhost', 'https://[::1]', ' https://api.example.com',
+      'data:text/html,x', '//evil.example', 'not a url', 42, null,
+    ].forEach((value) => assert.equal(parseApiOrigin(value), null, String(value)));
+    assert.throws(
+      () => resolveApiOrigin({ location: { hostname: 'site.example' }, doc: doc('http://127.0.0.1:9081') }),
+      ApiConfigError,
+    );
   });
 });

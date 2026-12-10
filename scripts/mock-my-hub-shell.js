@@ -5,9 +5,9 @@ let navigationNumber = 0;
 
 function navigation(doc, view) {
   const nav = el(doc, 'nav', 'mock-my-hub-navigation');
-  nav.setAttribute('aria-label', 'My Hub navigation');
+  nav.setAttribute('aria-label', 'Your Learning navigation');
   const list = el(doc, 'ul');
-  const current = el(doc, 'a', 'mock-my-hub-current', 'My Hub');
+  const current = el(doc, 'a', 'mock-my-hub-current', 'Your Learning');
   current.setAttribute('href', view.location.href);
   current.setAttribute('aria-current', 'page');
   current.addEventListener('click', () => current.setAttribute('href', view.location.href));
@@ -34,7 +34,7 @@ export default function createMockMyHubShell(doc, view) {
   const sidebar = el(doc, 'aside', 'mock-my-hub-sidebar');
   const desktop = navigation(doc, view);
   const sidebarContent = el(doc, 'div', 'mock-my-hub-sidebar-content');
-  sidebarContent.append(el(doc, 'p', 'mock-my-hub-title', 'My Hub'), desktop.nav);
+  sidebarContent.append(el(doc, 'p', 'mock-my-hub-title', 'Your Learning'), desktop.nav);
   sidebar.append(sidebarContent);
 
   const content = el(doc, 'div', 'mock-my-hub-content');
@@ -43,13 +43,13 @@ export default function createMockMyHubShell(doc, view) {
   toggle.type = 'button';
   toggle.setAttribute('aria-haspopup', 'dialog');
   toggle.setAttribute('aria-expanded', 'false');
-  band.append(toggle, el(doc, 'span', 'mock-my-hub-active-label', 'My Hub'));
+  band.append(toggle, el(doc, 'span', 'mock-my-hub-active-label', 'Your Learning'));
   content.append(band);
 
   navigationNumber += 1;
   const dialog = el(doc, 'dialog', 'mock-my-hub-drawer');
   dialog.id = `mock-my-hub-navigation-${navigationNumber}`;
-  const title = el(doc, 'h2', '', 'My Hub navigation');
+  const title = el(doc, 'h2', '', 'Your Learning navigation');
   title.id = `${dialog.id}-title`;
   dialog.setAttribute('aria-labelledby', title.id);
   toggle.setAttribute('aria-controls', dialog.id);

@@ -112,10 +112,19 @@ or check:compose-plan for this mock POC.
 The page API used by the existing frontend is:
 
 ```text
-GET http://127.0.0.1:9081/api/mock/learners/{DEMO_USER_ID}/page
+POST http://127.0.0.1:9081/api/mock/learners/{DEMO_USER_ID}/page
+Content-Type: application/json
+
+{"query":"Recommend relevant learning content and next steps for this learner based on the available learning context.","pageContextHistory":{"schemaVersion":1,"pages":[]}}
 ```
 
-It prepares one validated synthetic context, requests only optional names/order from
+The browser sends only the active demo learner's bounded page-context history, never
+synthetic learner records; the backend resolves those records independently. See
+[tab-scoped page context](../README.md#tab-scoped-page-context) for supported pages,
+retention and isolation. This POST
+occurs automatically when the My Hub page loads (or on **Retry**), never speculatively or
+hover. The existing GET route remains compatible and uses the same default query.
+The backend prepares one validated synthetic context, requests only optional names/order from
 the configured Gemini client, prepends the source-owned Hero, validates/populates/
 renders EDS and returns the existing six-key version-2 page envelope.
 
@@ -139,7 +148,7 @@ lsof -nP -iTCP:9081 -sTCP:LISTEN
 
 In a permitted user terminal, backend GET /health should return
 `{"status":"ok","mode":"synthetic-mock"}`. This body is a manual readiness expectation,
-not an independently captured Phase 34 health response. Frontend /my-hub serves HTML;
+not an independently captured Phase 34 health response. Frontend /for-you serves HTML;
 the synthetic URL
 must then show the correct role, one first Hero and <=6 sections.
 Do not treat /health alone as evidence that Gemini or EDS decoration succeeded.
@@ -151,28 +160,29 @@ There is deliberately **no in-page learner selector**. Open/change these URLs:
 
 | Learner | URL |
 | --- | --- |
-| Developer | [DEMO_USER_001](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_001&rum=off) |
-| Business | [DEMO_USER_002](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_002&rum=off) |
-| Manager | [DEMO_USER_003](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_003&rum=off) |
-| Data Scientist | [DEMO_USER_004](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_004&rum=off) |
-| UX Designer | [DEMO_USER_005](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_005&rum=off) |
-| Marketing Specialist | [DEMO_USER_006](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_006&rum=off) |
-| Project Manager | [DEMO_USER_007](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_007&rum=off) |
-| HR Professional | [DEMO_USER_008](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_008&rum=off) |
-| Cloud Engineer | [DEMO_USER_009](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_009&rum=off) |
-| New Joiner | [DEMO_USER_010](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_010&rum=off) |
+| Developer | [DEMO_USER_001](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_001&rum=off) |
+| Business | [DEMO_USER_002](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_002&rum=off) |
+| Manager | [DEMO_USER_003](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_003&rum=off) |
+| Data Scientist | [DEMO_USER_004](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_004&rum=off) |
+| UX Designer | [DEMO_USER_005](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_005&rum=off) |
+| Marketing Specialist | [DEMO_USER_006](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_006&rum=off) |
+| Project Manager | [DEMO_USER_007](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_007&rum=off) |
+| HR Professional | [DEMO_USER_008](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_008&rum=off) |
+| Cloud Engineer | [DEMO_USER_009](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_009&rum=off) |
+| New Joiner | [DEMO_USER_010](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_010&rum=off) |
 
 rum=off is the existing optional local telemetry setting; it does not change learner
 selection or planner data. localhost/127.0.0.1 and mockLearnerPage=1 are required.
 The earlier mockForYou=1 demo has precedence if both flags are supplied; do not mix flags.
 
-Reload and browser Back/Forward should keep the learner specified by the current URL.
-Missing/unknown IDs are errors, not a default or restored prior learner.
+Reload and browser Back/Forward should keep the learner specified by the current URL;
+reload after navigation. Missing/unknown IDs are errors after
+that action, not a default or restored prior learner.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-3-observe-personalization"></a>
 ### 3. Observe personalization
 
-Wait for the Hero to appear. The loading/status section is removed after a successful
+Open the URL, then wait for the Hero to appear. The loading/status section is removed after a successful
 response; errors retain their message and Retry control. Check:
 
 - Exactly one first Hero with Welcome and the selected fictional job role.
@@ -213,14 +223,14 @@ This is not live My Hub integration, ALM access or an additional planner section
 <a id="source-exl-academy-mock-poc-demo-runbook-5-error-and-recovery-demonstration"></a>
 ### 5. Error and recovery demonstration
 
-- [Missing learner](http://localhost:3000/my-hub?mockLearnerPage=1&rum=off):
-  truthful error/Retry, no automatic learner selection.
-- [Unknown learner](http://localhost:3000/my-hub?mockLearnerPage=1&learner=DEMO_USER_999&rum=off):
-  error, no fallback profile. Return to a valid URL to recover.
-- Normal [My Hub without the demo flag](http://localhost:3000/my-hub?rum=off):
+- [Missing learner](http://localhost:3000/for-you?mockLearnerPage=1&rum=off):
+  reload for a truthful error/Retry, no automatic learner selection.
+- [Unknown learner](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_999&rum=off):
+  reload for an error, no fallback profile. Return to a valid URL to recover.
+- Normal [My Hub without the demo flag](http://localhost:3000/for-you?rum=off):
   no synthetic page request or mock dashboard insertion.
 - For a **manual user-owned local outage exercise**, stop only your own mock backend
-  terminal with Control+C, reload a valid learner URL, then restart with the same
+  terminal with Control+C, reload a valid learner URL and reload, then restart with the same
   command/configuration and activate Retry. Do not kill unrelated services.
   Phase 33 executed this through explicit user checkpoints, not agent process termination.
   Run it only when restart is permitted and the service is confirmed to be this POC.
@@ -1308,3 +1318,11 @@ Available historical documents:
 - `docs/exl-academy-my-hub-redesign-spec.md`
 - `docs/exl-academy-my-hub-wireframes.md`
 - `docs/exl-academy-visual-composition.md`
+
+## Synthetic cohort and course detail pages
+
+See the README sections of both repositories. Frontend: `blocks/cohort-detail`,
+`blocks/course-detail`, `scripts/detail-pages.js`, `styles/detail-pages.css`. Backend:
+`actions/mock-detail-pages`, `mocks/cohort-details.mock.json`, `mocks/course-details.mock.json`.
+The backend must be restarted to serve the new routes. AEM Assets has no matching catalog
+course, so no AEM Assets course or cohort is included.

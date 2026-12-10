@@ -5,6 +5,8 @@ import {
 import {
   PERSONALIZED_HERO, HERO_META_LABELS, HERO_FACT_LABELS, readPersonalizedHero,
 } from './personalized-hero-contract.js';
+import { pageContext } from './page-context.js';
+import { resolveApiOrigin } from './api-config.js';
 
 export const DEMO_LEARNERS = Object.freeze([
   Object.freeze({ id: 'DEMO_USER_001', label: 'Developer' }),
@@ -29,7 +31,7 @@ const LEARNING_EMPTY_REASONS = Object.freeze({
   'skills-development': 'no_skill_records',
   achievements: 'no_explicit_achievements',
 });
-const API = 'http://127.0.0.1:9081/api/mock/learners';
+export const DEFAULT_FOR_YOU_QUERY = 'Recommend relevant learning content and next steps for this learner based on the available learning context.';
 
 export class MockLearnerPageError extends Error {
   constructor(message) {
@@ -101,9 +103,22 @@ export function validateMockLearnerPage(response) {
 export async function requestMockLearnerPage(learnerId, { signal, fetchImpl = fetch } = {}) {
   requirePage(DEMO_LEARNERS.some(({ id }) => id === learnerId), 'Unknown synthetic demo learner.');
   let response;
+  let origin;
   try {
-    response = await fetchImpl(`${API}/${encodeURIComponent(learnerId)}/page`, {
-      method: 'GET', cache: 'no-store', signal,
+    origin = resolveApiOrigin();
+  } catch (error) {
+    throw new MockLearnerPageError(error.message);
+  }
+  try {
+    response = await fetchImpl(`${origin}/api/mock/learners/${encodeURIComponent(learnerId)}/page`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: DEFAULT_FOR_YOU_QUERY,
+        pageContextHistory: pageContext.getHistory(learnerId),
+      }),
+      cache: 'no-store',
+      signal,
     });
   } catch (error) {
     if (signal?.aborted || error.name === 'AbortError') throw error;
@@ -117,7 +132,7 @@ export async function requestMockLearnerPage(learnerId, { signal, fetchImpl = fe
   }
   if (!response.ok) {
     const messages = {
-      400: 'That synthetic learner is not available.',
+      400: 'The synthetic learner request is invalid.',
       404: 'That synthetic learner is not available.',
       429: 'The page planner is rate limited. Try again shortly.',
       502: 'The page planner could not produce a valid page. Try again.',
