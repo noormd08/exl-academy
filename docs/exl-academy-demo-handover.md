@@ -1,4 +1,4 @@
-# EXL Academy frontend demo guide
+# EXL Academy frontend guide
 
 This document combines the operating guide and current implementation contracts. Individual
 source sections retain their content and historical dates; old phase-specific status
@@ -7,8 +7,8 @@ When documents differ, the implemented contracts and current source code take pr
 
 ## Contents
 
-- [EXL Academy - synthetic demo handover](#source-exl-academy-demo-handover)
-- [EXL Academy - mock POC demo runbook](#source-exl-academy-mock-poc-demo-runbook)
+- [EXL Academy - handover](#source-exl-academy-demo-handover)
+- [EXL Academy - POC runbook](#source-exl-academy-mock-poc-demo-runbook)
 - [New learning blocks: frontend DOM contracts](#source-exl-academy-new-block-frontend-contracts)
 - [Personalized Hero Carousel - frontend contract](#source-exl-academy-personalized-hero-frontend-contract)
 - [Cohort Course Outline - Phase 29 frontend integration](#source-exl-academy-cohort-course-outline-frontend-integration)
@@ -18,26 +18,26 @@ When documents differ, the implemented contracts and current source code take pr
 
 <a id="source-exl-academy-demo-handover"></a>
 <a id="source-exl-academy-demo-handover-exl-academy---synthetic-demo-handover"></a>
-## EXL Academy - synthetic demo handover
+## EXL Academy - handover
 
-The POC is conditionally ready for an internal synthetic demonstration, not production
-or a signed-in learner experience. Start both services and use the ten learner URLs in
-the [demo runbook](exl-academy-demo-handover.md#source-exl-academy-mock-poc-demo-runbook).
+The POC is for internal use, not production or a signed-in learner experience.
+Start both services and use the ten learner URLs in
+[The Runbook](exl-academy-demo-handover.md#source-exl-academy-mock-poc-demo-runbook).
 
 <a id="source-exl-academy-demo-handover-architecture-and-boundaries"></a>
 ### Architecture and boundaries
 
 The local opt-in My Hub page requests a backend-generated schema-v2 EDS page for the
-URL-selected fictional learner. The backend owns learner data and block content; Gemini
+URL-selected learner. The backend owns learner data and block content; Gemini
 selects only eligible optional block names and order. The personalized Hero is first,
 followed by at most five optional sections. The frontend validates and decorates the
 response. No actual enrollment or progress is inferred.
 
-Course Outline is available only in the isolated synthetic preview. It is not eligible
+Course Outline is available only in the isolated preview. It is not eligible
 for the planner or included in live My Hub. Its authoritative contracts are the
-[backend contract](../../exl-academy-backend/docs/exl-academy-backend-guide.md#source-exl-academy-cohort-course-outline-backend-contract)
-and [frontend integration](exl-academy-demo-handover.md#source-exl-academy-cohort-course-outline-frontend-integration).
-The [live-integration readiness assessment](exl-academy-demo-handover.md#historical-sources)
+[Backend implementation](../../exl-academy-backend/actions/eds-block-orchestrator/course-outline.js)
+[And Frontend integration](exl-academy-demo-handover.md#source-exl-academy-cohort-course-outline-frontend-integration).
+[The Live-integration readiness assessment](exl-academy-demo-handover.md#historical-sources)
 remains blocked on source and authorization decisions.
 
 <a id="source-exl-academy-demo-handover-historical-verification-and-limitations"></a>
@@ -47,14 +47,14 @@ On 2026-12-08 the prior sign-off recorded ten learner pages and four Outline exa
 checked in a native browser, 258 frontend tests and 546 focused backend tests passing.
 In an authorized user terminal, all seven listener tests and all 1,322 backend tests
 passed under Node v20.20.2. These are historical results, not a claim that the
-demo-ready branch has been independently revalidated.
+branch has been independently revalidated.
 
 Exact viewport sizes, automated accessibility scanning, measured contrast, 200% zoom,
 enabled reduced motion and a real screen-reader session remain unverified. No live ALM,
 production deployment or verified provider transport is claimed. Four public Adobe
 shell resources returned HTTP 200 in the final checks after an earlier 403; CSP and
 IMS CORS warnings remained without a confirmed cause or assigned external owner.
-The [runbook](exl-academy-demo-handover.md#source-exl-academy-mock-poc-demo-runbook) contains optional verification
+[The Runbook](exl-academy-demo-handover.md#source-exl-academy-mock-poc-demo-runbook) contains optional verification
 and recovery steps.
 
 <a id="source-exl-academy-demo-handover-previous-phase-records"></a>
@@ -76,11 +76,10 @@ implemented backend contract takes precedence wherever it differs.
 
 <a id="source-exl-academy-mock-poc-demo-runbook"></a>
 <a id="source-exl-academy-mock-poc-demo-runbook-exl-academy---mock-poc-demo-runbook"></a>
-## EXL Academy - mock POC demo runbook
+## EXL Academy - POC runbook
 
-**Synthetic data and existing Gemini-assisted EDS planning only.**
 No live ALM, signed-in learner, real enrollment, ALM credential or production deployment.
-See the [demo handover](exl-academy-demo-handover.md#source-exl-academy-demo-handover) for the architecture,
+[See the Handover](exl-academy-demo-handover.md#source-exl-academy-demo-handover) for the architecture,
 historical verification, limitations and location of detailed phase evidence.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-1-start-the-two-existing-services"></a>
@@ -105,9 +104,9 @@ aem up --no-open --no-stop-other --html-folder drafts --html-mount /
 
 Use installed project tooling. Do not install new packages merely to obtain a test pass.
 The backend start script uses its existing server-side Gemini configuration. Supply/
-manage it only through the authorized local environment, never URLs, source, logs or chat.
+Manage it only through the authorized local environment, never URLs, source, logs or chat.
 No ALM token is needed. Do not run start:alm, check:api, check:catalog, check:retrieval
-or check:compose-plan for this mock POC.
+or check:compose-plan for this POC.
 
 The page API used by the existing frontend is:
 
@@ -118,15 +117,15 @@ Content-Type: application/json
 {"query":"Recommend relevant learning content and next steps for this learner based on the available learning context.","pageContextHistory":{"schemaVersion":1,"pages":[]}}
 ```
 
-The browser sends only the active demo learner's bounded page-context history, never
-synthetic learner records; the backend resolves those records independently. See
-[tab-scoped page context](../README.md#tab-scoped-page-context) for supported pages,
+The browser sends only the active learner's bounded page-context history, never
+learner records; the backend resolves those records independently. See
+[Tab-scoped page context](../README.md#tab-scoped-page-context) for supported pages,
 retention and isolation. This POST
 occurs automatically when the My Hub page loads (or on **Retry**), never speculatively or
 hover. The existing GET route remains compatible and uses the same default query.
-The backend prepares one validated synthetic context, requests only optional names/order from
+The backend prepares one validated context, requests only optional names/order from
 the configured Gemini client, prepends the source-owned Hero, validates/populates/
-renders EDS and returns the existing six-key version-2 page envelope.
+Renders EDS and returns the existing six-key version-2 page envelope.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-readiness-and-process-ownership"></a>
 #### Readiness and process ownership
@@ -137,7 +136,7 @@ the command above. Native My Hub observed connection refused, truthful error/Ret
 same-URL recovery and correct learner switching. Agent-owned listener unit tests remain
 sandbox-restricted, but Phase 34 closed their acceptance gap in an authorized user
 terminal: all seven listener cases and the full 1,322-test backend suite passed under
-Node v20.20.2. No test, server or security-policy change was required.
+node v20.20.2. No test, server or security-policy change was required.
 
 Before any manual outage exercise, inspect only the specific ports/processes:
 
@@ -149,7 +148,7 @@ lsof -nP -iTCP:9081 -sTCP:LISTEN
 In a permitted user terminal, backend GET /health should return
 `{"status":"ok","mode":"synthetic-mock"}`. This body is a manual readiness expectation,
 not an independently captured Phase 34 health response. Frontend /for-you serves HTML;
-the synthetic URL
+the URL
 must then show the correct role, one first Hero and <=6 sections.
 Do not treat /health alone as evidence that Gemini or EDS decoration succeeded.
 
@@ -160,20 +159,20 @@ There is deliberately **no in-page learner selector**. Open/change these URLs:
 
 | Learner | URL |
 | --- | --- |
-| Developer | [DEMO_USER_001](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_001&rum=off) |
-| Business | [DEMO_USER_002](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_002&rum=off) |
-| Manager | [DEMO_USER_003](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_003&rum=off) |
-| Data Scientist | [DEMO_USER_004](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_004&rum=off) |
-| UX Designer | [DEMO_USER_005](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_005&rum=off) |
-| Marketing Specialist | [DEMO_USER_006](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_006&rum=off) |
-| Project Manager | [DEMO_USER_007](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_007&rum=off) |
-| HR Professional | [DEMO_USER_008](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_008&rum=off) |
-| Cloud Engineer | [DEMO_USER_009](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_009&rum=off) |
-| New Joiner | [DEMO_USER_010](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_010&rum=off) |
+| Developer | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_001&rum=off) |
+| Business | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_002&rum=off) |
+| Manager | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_003&rum=off) |
+| Data Scientist | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_004&rum=off) |
+| UX Designer | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_005&rum=off) |
+| Marketing Specialist | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_006&rum=off) |
+| Project Manager | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_007&rum=off) |
+| HR Professional | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_008&rum=off) |
+| Cloud Engineer | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_009&rum=off) |
+| New Joiner | (http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_010&rum=off) |
 
-rum=off is the existing optional local telemetry setting; it does not change learner
-selection or planner data. localhost/127.0.0.1 and mockLearnerPage=1 are required.
-The earlier mockForYou=1 demo has precedence if both flags are supplied; do not mix flags.
+Rum=off is the existing optional local telemetry setting; it does not change learner
+selection or planner data. localhost/127.0.0.1 and LearnerPage=1 are required.
+The earlier ForYou=1 has precedence if both flags are supplied; do not mix flags.
 
 Reload and browser Back/Forward should keep the learner specified by the current URL;
 reload after navigation. Missing/unknown IDs are errors after
@@ -185,15 +184,15 @@ that action, not a default or restored prior learner.
 Open the URL, then wait for the Hero to appear. The loading/status section is removed after a successful
 response; errors retain their message and Retry control. Check:
 
-- Exactly one first Hero with Welcome and the selected fictional job role.
+- Exactly one first Hero with Welcome and the selected job role.
 - Hero cards reflect actual started courses, supported enrolled programs or explicit
-  award fallback. Page/card navigation is manual; no invented image/action/extra card.
+award fallback. Page/card navigation is manual; no image/action/extra card.
 - Optional sections follow the returned order and never exceed five; total including
-  indexed omissions never exceeds six.
+indexed omissions never exceeds six.
 - Started course, program path, goal/skill, award and statistics content agrees with
-  the selected learner. Null/unavailable values do not become zero or completion.
-- Recommendations/Spotlight remain unavailable without an approved synthetic source;
-  the model does not invent their content.
+the selected learner. Null/unavailable values do not become zero or completion.
+- Recommendations/Spotlight remain unavailable without an approved source;
+the model does not invent their content.
 - Course Outline is never one of these page sections.
 
 For the exact response, inspect the page request in your browser's existing Network
@@ -208,8 +207,8 @@ live Gemini result or an application replacement.
 <a id="source-exl-academy-mock-poc-demo-runbook-4-demonstrate-course-outline-separately"></a>
 ### 4. Demonstrate Course Outline separately
 
-Open [controlled Course Outline](http://localhost:3000/course-outline-preview?rum=off).
-No backend/model request is needed to populate this static synthetic page.
+[Open Controlled Course Outline](http://localhost:3000/course-outline-preview?rum=off).
+No backend/model request is needed to populate this static page.
 
 It contains the four exact Phase 29 backend-produced examples: populated Developer,
 empty New Joiner, selection-unavailable Developer and HR unavailable child detail.
@@ -221,29 +220,29 @@ does not create missing lessons/progress. Unknown/empty children remain static.
 This is not live My Hub integration, ALM access or an additional planner section.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-5-error-and-recovery-demonstration"></a>
-### 5. Error and recovery demonstration
+### 5. Error and recovery
 
 - [Missing learner](http://localhost:3000/for-you?mockLearnerPage=1&rum=off):
-  reload for a truthful error/Retry, no automatic learner selection.
+Reload for a truthful error/Retry, no automatic learner selection.
 - [Unknown learner](http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_999&rum=off):
-  reload for an error, no fallback profile. Return to a valid URL to recover.
-- Normal [My Hub without the demo flag](http://localhost:3000/for-you?rum=off):
-  no synthetic page request or mock dashboard insertion.
-- For a **manual user-owned local outage exercise**, stop only your own mock backend
-  terminal with Control+C, reload a valid learner URL and reload, then restart with the same
-  command/configuration and activate Retry. Do not kill unrelated services.
-  Phase 33 executed this through explicit user checkpoints, not agent process termination.
-  Run it only when restart is permitted and the service is confirmed to be this POC.
-  Verify absent-before-load, lost-during-use, same-URL Retry recovery, a second learner,
-  and a repeated cycle. Record process ownership, network outcome, alert/Retry/focus
-  and actual recovered content; never label a mocked error as a real outage.
+Reload for an error, no fallback profile. Return to a valid URL to recover.
+- [Normal My Hub without the flag](http://localhost:3000/for-you?rum=off):
+No page request or dashboard insertion.
+- For a **manual user-owned local outage exercise**, stop only your own backend
+terminal with Control+C, reload a valid learner URL and reload, then restart with the same
+command/configuration and activate Retry. Do not kill unrelated services.
+Phase 33 executed this through explicit user checkpoints, not agent process termination.
+Run it only when restart is permitted and the service is confirmed to be this POC.
+Verify absent-before-load, lost-during-use, same-URL Retry recovery, a second learner,
+and a repeated cycle. Record process ownership, network outcome, alert/Retry/focus
+and actual recovered content; never label a error as a real outage.
 - Provider failures use safe error/Retry; the existing client retries temporary
-  upstream 503 only within its documented bound. There is no invented fallback plan.
-  Respect 429 rate limits instead of repeatedly retrying.
+upstream 503 only within its documented bound. There is no fallback plan.
+Respect 429 rate limits instead of repeatedly retrying.
 - A failed keyboard Retry restores focus to that visible button if focus reset to the
-  body. It does not take focus from another control chosen while loading.
+body. It does not take focus from another control chosen while loading.
 - Malformed page/HTML, invalid planner and cancellation/stale-response cases are
-  covered by existing tests. Do not corrupt fixtures or weaken validators for a demo.
+covered by existing tests. Do not corrupt test cases or weaken validators to make them pass.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-6-existing-validation-commands"></a>
 ### 6. Existing validation commands
@@ -268,9 +267,9 @@ npm run check:mock-activity
 <a id="source-exl-academy-mock-poc-demo-runbook-seven-listener-cases-and-full-suite-verification"></a>
 #### Seven listener cases and full-suite verification
 
-Use a separate authorized development terminal; leave both demonstration servers
+Use a separate authorized development terminal; leave both servers
 running. These legacy tests create an OS-assigned ephemeral loopback listener with
-`listen(0, '127.0.0.1')`, not the mock server's port9081. They replace outbound fetch
+`listen(0, '127.0.0.1')`, not the server's port 9081. They replace outbound fetch
 with fake ALM responses and close each test server in awaited cleanup. No real ALM
 token or live API call is needed.
 
@@ -284,15 +283,15 @@ npm test -- --runInBand
 printf 'FULL_EXIT=%s\n' "$?"
 ```
 
-Phase34 operator evidence: Node v20.20.2; seven named listener cases passed,
+Phase 34 operator evidence: Node v20.20.2; seven named listener cases passed,
 `LISTENER_EXIT=0`;24 backend suites/1,322 tests passed, `FULL_EXIT=0`.
 The focused seven are included in the full total, not additional tests.
 The historical sign-off report, retained in the baseline branch as described in the
-[handover](exl-academy-demo-handover.md#source-exl-academy-demo-handover), lists each case and its original sandbox
+[Handover](exl-academy-demo-handover.md#source-exl-academy-demo-handover), lists each case and its original sandbox
 setup/cleanup failure. Expected negative-path ALM diagnostics and
 disabled-public-endpoint warnings inside passing tests are not live ALM connectivity.
 
-Backend tests use synthetic/mock provider clients, not real ALM responses. If another
+Backend tests use test provider clients, not real ALM responses. If another
 environment denies listeners, report that run as blocked; do not change ports, switch
 execution tools, alter tests or change security policy to evade the denial. Collect
 the actual authorized-terminal result rather than infer a pass from this historical run.
@@ -304,59 +303,62 @@ An unmeasured current viewport/crop is not a 320/360/390/430/768/1024/1280/1440 
 
 | Symptom | Safe action |
 | --- | --- |
-| Local API unreachable | Confirm the existing mock server/port and local CORS origin; retain the error and Retry |
+| Local API unreachable | Confirm the existing server/port and local CORS origin; retain the error and Retry |
 | Gemini unavailable/model/key error | Authorized owner checks existing server configuration; never paste keys; do not add a hardcoded plan |
 | 429 | Stop/retry later; do not manufacture a successful page |
 | Invalid learner | Correct the current URL; do not select another learner silently |
 | Partial/malformed response | Do not display raw HTML; inspect existing validation tests and bounded diagnostics |
 | EDS preparation/decoration failure | Verify installed local assets and console diagnostics; retain explicit error, not partial ready content |
 | Header/footer asset-base race | Phase 32 scopes the existing shared asset base until each host's loaded event, restores it afterward and reports a 15-second lifecycle timeout; no copied remote assets or fake footer |
-| Official shell CSP/IMS CORS warnings | Remain external integration/policy limitations; signed-in IMS is not this mock experience. Do not allow unsafe-eval, weaken CORS or bypass sign-in |
+| Official shell CSP/IMS CORS warnings | Remain external integration/policy limitations; signed-in IMS is not this experience. Do not allow unsafe-eval, weaken CORS or bypass sign-in |
 | Footer/CSS still fails | Preserve the diagnostic and check the actual remote request, lifecycle timeout and public asset availability; do not claim a branded-shell pass or copy Adobe assets locally |
-| Remote module HTTP 403 | Phase33 observed denial; Phase34's four public resource probes returned200 and the native shell rendered. Preserve timestamps/status if it recurs; no spoofed identity, proxy or fabricated branding. A later200 does not establish a permanent external fix |
-| Sandbox EPERM | Record the blocked run; use an authorized operator/test environment without changing security policy. Phase34 user-terminal results do not change agent sandbox permissions |
+| Remote module HTTP 403 | Phase 33 observed denial; Phase 34's four public resource probes returned 200 and the native shell rendered. Preserve timestamps/status if it recurs; no spoofed identity, proxy or fabricated branding. A later 200 does not establish a permanent external fix |
+| Sandbox EPERM | Record the blocked run; use an authorized operator/test environment without changing security policy. Phase 34 user-terminal results do not change agent sandbox permissions |
 
 <a id="source-exl-academy-mock-poc-demo-runbook-8-verified-stakeholder-sequence"></a>
 ### 8. Verified stakeholder sequence
 
-1. Introduce Audience of One using explicitly fictional learner/activity/curriculum data.
-   No signed-in/ALM or production-data claim.
-2. Open Developer001. Show the supplied synthetic 40%/45% courses, 57.5% program and goals/
-   skill evidence. Show the actual current optional arrangement, not a promised template.
-3. Switch to Business002 or Manager003. Explain the different signals; Manager has no
-   started course and an explicitly enrolled 0% program, not invented Continue learning.
-4. Contrast Project Manager007's explicit award fallback/completed history and New
-   Joiner010's single started course/no program. Shared block names do not imply shared data.
-5. Explain the verified pipeline: learner URL -> one synthetic backend context -> local
-   catalog/source rules -> bounded Gemini block names/order -> backend semantic/typed/
-   escaped HTML validation -> version2 page -> retained local EDS decorators.
+1. Introduce Audience of One using explicitly learner/activity/curriculum data.
+No signed-in/ALM or production-data claim.
+2. Open Developer (`DEMO_USER_001`). Show the supplied 40%/45% courses, 57.5% program
+and goal/skill evidence. Show the current optional arrangement, not a promised template.
+3. Switch to Business (`DEMO_USER_002`) or Manager (`DEMO_USER_003`). Explain the
+different signals; Manager has no started course and an explicitly enrolled 0% program,
+not Continue Learning.
+4. Contrast Project Manager (`DEMO_USER_007`), with award/completion history, and New
+Joiner (`DEMO_USER_010`), with one started course and no program. Shared block names do
+not imply shared data.
+5. Explain the verified pipeline: learner URL -> one backend context -> local
+catalog/source rules -> bounded Gemini block names/order -> backend semantic/typed/
+Escaped HTML validation -> version 2 page -> retained local EDS decorators.
 6. Open separate Outline preview. Use Enter/Space to open two sections independently,
-   show completed/null progress and HR unavailable detail. Explain that this block
-   remains outside the My Hub planner/page composition.
+show completed/null progress and HR unavailable detail. Explain that this block
+remains outside the My Hub planner/page composition.
 7. Disclose unmeasured responsive/accessibility areas and remaining CSP/IMS limits.
-   Explain that Phase33's403 was not reproduced in Phase34's four200 probes, not that
-   an external owner has resolved it. Do not claim signed-in or full shell sign-off.
+Explain that Phase 33's 403 was not reproduced in Phase 34's four 200 probes, not that
+an external owner has resolved it. Do not claim signed-in or full shell sign-off.
 
-If an outage demonstration is appropriate, coordinate the explicit checkpoints below;
+If an outage is appropriate, coordinate the explicit checkpoints below;
 never stop a service unexpectedly during a stakeholder session.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-user-operated-outage-checkpoints"></a>
 #### User-operated outage checkpoints
 
 1. Confirm the terminal cwd and command belong to this POC and that restart is possible.
-   Keep the frontend running. Verify a ready learner page first.
+Keep the frontend running. Verify a ready learner page first.
 2. Get explicit permission for that cycle. The terminal owner presses Control+C once.
-   Verify port9081 has no listener and reload the same learner URL.
+Verify port 9081 has no listener and reload the same learner URL.
 3. Expect an actual connection-refused outcome, one truthful alert/Retry, zero EDS blocks
-   and no fabricated fallback. Enter/Space Retry while still stopped should keep focus.
+and no fabricated fallback. Enter/Space Retry while still stopped should keep focus.
 4. The owner restarts using the backend command above and waits for its listening line.
-   Check the new listener/cwd. Activate Retry on the unchanged URL; verify role/source/
-   Hero/order/count, not just a generic success message.
+Check the new listener/cwd. Activate Retry on the unchanged URL; verify role/source/
+Hero/order/count, not just a generic success message.
 5. Switch to another learner and check isolation. Repeat a second safe cycle if approved.
-   Leave the recovered backend running.
+Leave the recovered backend running.
 
-Phase33 verified this on Manager003 and Developer001, including two absent listeners
-and two new listeners, native network failures, focused failed Retry and correct recovery.
+Phase 33 verified this on Manager (`DEMO_USER_003`) and Developer (`DEMO_USER_001`),
+including two absent listeners and two new listeners, native network failures, focused
+failed Retry and correct recovery.
 Successful page generation may select a different valid optional plan after restart.
 No real-outage result should be inferred solely from an injected test.
 
@@ -364,7 +366,7 @@ No real-outage result should be inferred solely from an injected test.
 ### 9. Browser and accessibility evidence
 
 Current agent tools cannot run these measurements. Backend test output, including
-Node v20.20.2, is not browser/viewport/accessibility evidence. Checks without their
+node v20.20.2, is not browser/viewport/accessibility evidence. Checks without their
 own recorded evidence remain NOT VERIFIED, not accepted by waiver.
 Do not infer a viewport from crop dimensions, a breakpoint or device-pixel ratio.
 Do not use prohibited browser script/CDP/shell workarounds or install a scanner.
@@ -375,60 +377,61 @@ Do not use prohibited browser script/CDP/shell workarounds or install a scanner.
 These are operator instructions for an approved browser with developer tools, not
 authorization for restricted agent automation.
 
-1. Record OS and the browser's About-menu version string. Start at100% browser zoom.
-   Open a learner URL from section2 and wait for the correct synthetic-ready page.
+1. Record OS and the browser's About-menu version string. Start at 100% browser zoom.
+Open a learner URL from section 2 and wait for the correct page.
 2. In an existing Chrome/Edge desktop browser, open Developer Tools through its menu
-   (Command+Option+I on macOS, Control+Shift+I on Windows/Linux). Toggle the device
-   toolbar using its icon or Command+Shift+M/Control+Shift+M while DevTools is focused.
-3. Choose Responsive, enter width320 and height740. Use viewport geometry only:
-   do not override the request origin, user agent, authentication or security policy.
-   Repeat later for360x800,390x844,430x932,768x1024,1024x768,1280x800,1440x900.
+(Command+Option+I on macOS, Control+Shift+I on Windows/Linux). Toggle the device
+toolbar using its icon or Command+Shift+M/Control+Shift+M while DevTools is focused.
+3. Choose Responsive, enter width 320 and height 740. Use viewport geometry only:
+Do not override the request origin, user agent, authentication or security policy.
+Repeat later for 360x800, 390x844, 430x932, 768x1024, 1024x768, 1280x800 and
+1440x900.
 4. Confirm actual CSS dimensions, not merely the entered fields. Where manual Console
-   inspection is approved, select the top localhost page context and read only
-   `window.innerWidth` and `window.innerHeight`. Otherwise use an equivalent supported
-   computed viewport-metrics UI. If measurements are unavailable or differ from the
-   requested size, record the gap/mismatch; do not label that viewport passed.
+inspection is approved, select the top localhost page context and read only
+`window.innerWidth` and `window.innerHeight`. Otherwise use an equivalent supported
+computed viewport-metrics UI. If measurements are unavailable or differ from the
+requested size, record the gap/mismatch; do not label that viewport passed.
 5. Reload that learner URL, wait for ready and recheck actual dimensions. Record the
-   current optional block order: valid Gemini output may differ after reload.
+current optional block order: valid Gemini output may differ after reload.
 6. Inspect the entire vertical page and any horizontal scroll range: sidebar/dialog
-   transition, Hero cards/Next/Previous/pagination, grids, long text, focus, overlap,
-   clipping, layout shifts and unexpected scrolling. Use keyboard as well as pointer.
+transition, Hero cards/Next/Previous/pagination, grids, long text, focus, overlap,
+clipping, layout shifts and unexpected scrolling. Use keyboard as well as pointer.
 7. Review all ten learners at a measured desktop baseline. Include every distinct
-   observed composition and heavy002/005/009 at narrow/wide sizes; review a heavy
-   composition and Hero at every requested size.
+observed composition and learners 002, 005 and 009 at narrow/wide sizes; review a detailed
+composition and Hero at every requested size.
 8. Open the separate Outline preview at each of the eight measured dimensions.
-   Inspect all four examples, populated sections expanded/collapsed, Show more/fewer,
-   the completed/null item, both header-only states and HR unavailable child detail.
+Inspect all four examples, populated sections expanded/collapsed, Show more/fewer,
+the completed/null item, both header-only states and HR unavailable child detail.
 9. In DevTools' command menu, use Capture screenshot for the viewport where supported;
-   save a full-page screenshot separately if useful. Save only reviewed synthetic
-   content to an approved evidence location. Record the actual saved path, requested/
-   actual CSS dimensions, browser/version, URL, learner/state, result and issues.
-   Screenshot pixels, full-page image height and device-pixel ratio are not viewport
-   measurements. Repeat steps3-9 for the remaining dimensions.
+save a full-page screenshot separately if useful. Save only reviewed
+content to an approved evidence location. Record the actual saved path, requested/
+actual CSS dimensions, browser/version, URL, learner/state, result and issues.
+Screenshot pixels, full-page image height and device-pixel ratio are not viewport
+measurements. Repeat steps3-9 for the remaining dimensions.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-automated-and-visual-accessibility-procedure"></a>
 #### Automated and visual accessibility procedure
 
 - Use only an existing permitted scanner/browser audit, for example the Accessibility
-  category in an already available DevTools Lighthouse panel or an already approved
-  accessibility extension. Do not install a scanner or upload private source/data.
-  Record its name/version, exact route/state, rules, affected component/selector,
-  exceptions and fixes. Preserve actual counts/severity; if the tool does not report
-  severity, say so instead of inventing it.
-  Cover shell/navigation, Hero, populated blocks and every Outline state both expanded
-  and collapsed. If the audit reloads the page, verify which state it actually scanned.
+category in an already available DevTools Lighthouse panel or an already approved
+accessibility extension. Do not install a scanner or upload private source/data.
+Record its name/version, exact route/state, rules, affected component/selector,
+exceptions and fixes. Preserve actual counts/severity; if the tool does not report
+severity, say so instead of inventing it.
+Cover shell/navigation, Hero, populated blocks and every Outline state both expanded
+and collapsed. If the audit reloads the page, verify which state it actually scanned.
 - Select each relevant text/control in Elements and inspect its actual Computed styles
-  and effective background, including opacity/underlying layers and focus/selected/
-  disabled states. Use an existing color-picker contrast display or approved local
-  calculator; record foreground, background, font size/weight and the measured ratio.
-  Apply4.5:1 normal text;3:1 large text (at least24 CSSpx normal or18.66 CSSpx bold);
-  and3:1 meaningful non-text control/focus contrast where applicable. Record inactive-
-  control exemptions rather than inventing a pass.
+and effective background, including opacity/underlying layers and focus/selected/
+Disabled states. Use an existing color-picker contrast display or approved local
+calculator; record foreground, background, font size/weight and the measured ratio.
+Apply 4.5:1 for normal text and 3:1 for large text (at least 24 CSS px normal or
+18.66 CSS px bold); apply 3:1 for meaningful non-text control/focus contrast where
+applicable. Record inactive-control exemptions rather than inventing a pass.
 - Set browser-menu zoom to 200% and record the enabled value. Check wrapping, access to
-  controls, keyboard order, cards, clipping and unnecessary horizontal scrolling.
+controls, keyboard order, cards, clipping and unnecessary horizontal scrolling.
 - Enable reduced motion in a supported browser Rendering/OS accessibility setting.
-  Record that it was enabled and observe actual Hero/accordion/scroll behavior.
-  Reading a media query is not preference testing.
+Record that it was enabled and observe actual Hero/accordion/scroll behavior.
+Reading a media query is not preference testing.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-actual-screen-reader-procedure"></a>
 #### Actual screen-reader procedure
@@ -437,48 +440,48 @@ One supported manual combination is built-in macOS VoiceOver with Safari. Record
 actual macOS/VoiceOver and Safari versions and any keyboard-navigation setting needed.
 
 1. Open a learner URL and the separate Outline preview in Safari. The operator enables
-   VoiceOver through Accessibility settings or its configured shortcut, commonly
-   Command+F5. Record the enabled tool; do not infer it from an accessibility snapshot.
+voiceOver through Accessibility settings or its configured shortcut, commonly
+command+F5. Record the enabled tool; do not infer it from an accessibility snapshot.
 2. With the configured VoiceOver modifier (normally Control+Option), use VO+U's rotor
-   to navigate landmarks/headings/buttons and VO+Right Arrow for reading order.
-   Check H1/H2/H3/H4 hierarchy and meaningful button names.
+to navigate landmarks/headings/buttons and VO+Right Arrow for reading order.
+Check H1/H2/H3/H4 hierarchy and meaningful button names.
 3. Use VO+Space to activate Hero pagination and two independent section disclosures.
-   Record actual card/status and expanded/collapsed announcements, not expected text
-   copied from this runbook. Collapse a panel and verify its items leave reading order.
+Record actual card/status and expanded/collapsed announcements, not expected text
+copied from this runbook. Collapse a panel and verify its items leave reading order.
 4. Open local Navigation; verify the named dialog, initial Close focus, Tab/Shift+Tab
-   containment and Escape returning focus. Verify focus can then leave the control:
-   modal containment must not become an inescapable keyboard trap.
+containment and Escape returning focus. Verify focus can then leave the control:
+Modal containment must not become an inescapable keyboard trap.
 5. Use the missing/unknown-learner URL for safe Retry checks. An actual service-outage
-   session requires the separately approved checkpoints in section8, never a surprise
-   server stop. Record spoken error, focus retention and recovery behavior actually seen.
+session requires the separately approved checkpoints in section 8, never a surprise
+server stop. Record spoken error, focus retention and recovery behavior actually seen.
 6. Save observations/tool versions and any failures, including unavailable external
-   shell portions. Disable VoiceOver only as the operator chooses after testing.
+shell portions. Disable VoiceOver only as the operator chooses after testing.
 
 NVDA with an approved supported browser is an alternative, but record that actual
 combination and its commands/results. No screen-reader certification is implied.
 
 <a id="source-exl-academy-mock-poc-demo-runbook-10-demonstration-dependency-limits"></a>
-### 10. Demonstration dependency limits
+### 10. dependency limits
 
-Core synthetic content and retained EDS modules do not depend on remote IMS sign-in.
+Core content and retained EDS modules do not depend on remote IMS sign-in.
 The normal branded route still loads the official external header/footer; that
 integration is retained, not replaced with a new shell or optional-auth mode.
 Phase 32 corrects a local asynchronous asset-base race but does not approve remote
 authentication, fix Adobe's origin policy or certify all external shell behavior.
 
-Phase34's public header/footer JS, footer CSS and footer fragment probes returned200;
-the native header/footer were present. This does not establish why Phase33 returned403
+Phase 34's public header/footer JS, footer CSS and footer fragment probes returned 200;
+the native header/footer were present. This does not establish why Phase 33 returned 403
 or prove future availability. Fresh CSP string-evaluation blocks and IMS CORS failures
 still need the actual environment/shell owner's review. The historical issue handover
 is a technical brief, not an externally submitted/accepted issue or an assignment to
-an invented owner; see the [handover](exl-academy-demo-handover.md#source-exl-academy-demo-handover).
+an owner; [see the Handover](exl-academy-demo-handover.md#source-exl-academy-demo-handover).
 
 The separate static Outline preview already demonstrates its local EDS block without
 the remote shell/backend/provider. It is not a shell-free replacement for personalized
 My Hub. Report core rendering, shell, exact responsive/a11y and real outage results
 separately. Current overall acceptance remains conditional until the documented gaps close.
 
-**Do not push/deploy or begin another phase as part of this demonstration.**
+**Do not push/deploy or begin another phase as part of this.**
 
 
 ---
@@ -496,14 +499,14 @@ The six-instance live plan limit is unchanged.
 ### 1. Authoring and raw EDS structure
 
 All eight blocks use the existing container/item convention demonstrated by Cards:
-one block definition, an item definition/model and a filter permitting that item.
+One block definition, an item definition/model and a filter permitting that item.
 The shared `learning-intro` model groups `intro_heading`, `intro_headingType` (H2 only)
 and optional `intro_description` into **one introductory row/cell**. Children produce
 one row each. The actual `xwalk/max-cells` rule permits at most **four physical cells**;
 the models below comply without changing or disabling that rule.
 
 This follows the actual project's Universal Editor setup and Adobe's documented
-[container blocks, field collapse and element grouping](https://www.aem.live/developer/component-model-definitions).
+[Container blocks, field collapse and element grouping](https://www.aem.live/developer/component-model-definitions).
 Item title/description use the `content_` group, with `content_titleType=h3`.
 `imageAlt` collapses into `image`; `actions_actionText` into `actions_action`;
 `actions_secondaryActionText` into `actions_secondaryAction`, in the `actions` group.
@@ -580,23 +583,23 @@ Images/actions and the Path/Skills rich-text third cells also remain separate.
 #### Common field rules
 
 - **Required** means nonempty supplied content, not a default the decorator manufactures.
-  Models label required fields; conditional requirements are enforced by the decorator.
+Models label required fields; conditional requirements are enforced by the decorator.
 - Empty numeric cells represent **null/unavailable**, never zero. An explicit `0` is zero.
-  Numbers must be finite and in their documented range. No clamping, rounding, metric
-  aggregation, program averaging or score-to-proficiency mapping takes place.
+Numbers must be finite and in their documented range. No clamping, rounding, metric
+aggregation, program averaging or score-to-proficiency mapping takes place.
 - `loId` preserves `course:` or `learningProgram:` and must match the supplied item kind.
-  The decorator does not look up the catalog; Phase 17 must validate actual references.
+The decorator does not look up the catalog; Phase 17 must validate actual references.
 - Optional category uses exactly Technology, Business, Leadership, Data & AI,
-  Design & UX, Marketing or Project Management. Original unclassified catalog records
-  may omit it. No taxonomy is inferred from titles or roles.
+design & UX, Marketing or Project Management. Original unclassified catalog records
+may omit it. No taxonomy is inferred from titles or roles.
 - Optional difficulty is Beginner, Intermediate or Advanced. Optional format is
-  On-Demand, VILT, Instructor-Led or Blended. Duration is supplied positive integer minutes.
+on-Demand, VILT, Instructor-Led or Blended. Duration is supplied positive integer minutes.
 - Fact lists accept comma-separated supplied labels.
-  Evidence uses the explicit codes in section 8. Duplicate/empty list entries are invalid.
-  Prerequisites and related-learning third cells support semantic UL/LI and supplied links.
+Evidence uses the explicit codes in section 8. Duplicate/empty list entries are invalid.
+Prerequisites and related-learning third cells support semantic UL/LI and supplied links.
 - Dates are canonical UTC timestamps (`2026-10-17T18:00:00.000Z`) or real ISO calendar
-  dates (`2026-10-17`). Visible dates use consistent English month/day/year in UTC;
-  TIME retains the original `datetime`. No current or inferred date is inserted.
+dates (`2026-10-17`). Visible dates use consistent English month/day/year in UTC;
+TIME retains the original `datetime`. No current or inferred date is inserted.
 
 <a id="source-exl-academy-new-block-frontend-contracts-navigation-media-and-text"></a>
 #### Navigation, media and text
@@ -620,7 +623,7 @@ Rich text is reconstructed with safe DOM APIs, not HTML-string insertion. Suppor
 elements are P, UL, OL, LI, STRONG, EM, BR, A and neutral DIV/SPAN wrappers; H2 is
 permitted only as the intro heading. Unsafe elements, styles and event handlers are
 invalid. Arbitrary classes/IDs/ARIA are not copied from content. Existing `data-aue-*`
-and `data-richtext-*` row/heading/title instrumentation is moved to the corresponding output.
+And `data-richtext-*` row/heading/title instrumentation is moved to the corresponding output.
 This defensive decorator is **not** a substitute for Phase 17's server validation or
 the current inert API parser, whose allowlist is not extended here.
 
@@ -636,31 +639,31 @@ No entire decorative card becomes a control. Link accessible names combine the
 supplied action label and item title without adding another tab stop.
 
 - No rows, or an intro with no items: clear/hide the block, state `empty`; no sample
-  item, welcome, empty learning claim or zero-progress placeholder is inserted.
+item, welcome, empty learning claim or zero-progress placeholder is inserted.
 - Malformed supplied content: contain failure to that block, state `invalid`, log
-  a scoped validation warning and show a safe `role="alert"` message.
-  Do not silently drop bad rows or repair values. Unexpected programming errors propagate.
-  Authored-page startup completes that error decoration and continues valid neighbors;
-  strict detached staging still rejects invalid content, including previously decorated errors.
+a scoped validation warning and show a safe `role="alert"` message.
+Do not silently drop bad rows or repair values. Unexpected programming errors propagate.
+Authored-page startup completes that error decoration and continues valid neighbors;
+strict detached staging still rejects invalid content, including previously decorated errors.
 - Re-decorating the same node is a no-op, including no duplicate listeners/content.
-  AEM editor updates replace block nodes, as the existing editor-support code does.
+AEM editor updates replace block nodes, as the existing editor-support code does.
 - Images are the only optional per-item listener (one error handler). Native links
-  provide keyboard navigation; there are no unnecessary click handlers or custom keys.
+provide keyboard navigation; there are no unnecessary click handlers or custom keys.
 - Native PROGRESS has max 100, the exact supplied value, a contextual accessible name
-  and visible percentage. No value means no bar. Assessed skills use METER, not course progress.
+and visible percentage. No value means no bar. Assessed skills use METER, not course progress.
 - States have words, not only colors. Focus uses a 3px dark-blue outline/white separation,
-  actions have 44px minimum height, long text wraps and nothing relies on animation.
+actions have 44px minimum height, long text wraps and nothing relies on animation.
 
 The existing page owns its gutters. Blocks add no second horizontal page padding.
-The isolated draft's `learning-block-demo` section style exercises the approved
-16/24/32px gutters once; normal My Hub/global section styles are unchanged.
+The isolated draft uses the `learning-block-demo` section style for the approved
+16/24/32px gutters; normal My Hub/global section styles are unchanged.
 Shared scoped tokens retain Roboto/Roboto Condensed, existing ink/blue, 12px cards
 and restrained borders/shadows. Breakpoints are 600/900/1200px, plus 360px for compact grids.
 
 <a id="source-exl-academy-new-block-frontend-contracts-3-learning-spotlight"></a>
 ### 3. `learning-spotlight`
 
-**Logical item fields:** `kind`, `loId`, `title`, `description`, `category`,
+**Logical item fields:**`kind`, `loId`, `title`, `description`, `category`,
 `difficulty`, `durationMinutes`, `image`, `action`, `secondaryAction`.
 
 Exactly one explicitly supplied feature; required kind is `course` or `learningProgram`,
@@ -672,7 +675,7 @@ No CTA is manufactured to fill the design.
 ```text
 Learning Spotlight
 intro: H2 [+ supporting paragraphs]
-[H3 Demo: React Component Composition + description] |
+[H3 React Component Composition + description] |
 [Kind: course; Learning object ID: course:demo-v2-web-react-components;
  Category: Technology; Difficulty: Intermediate; Duration (minutes): 90] |
 [optional picture] | [supplied primary anchor; optional secondary anchor]
@@ -686,7 +689,7 @@ Multiple features are invalid, not silently truncated. No feature uses the share
 <a id="source-exl-academy-new-block-frontend-contracts-4-learning-stats"></a>
 ### 4. `learning-stats`
 
-**Item cells (4):** `metric`, `label`, `value`, `supporting`.
+**Item cells (4):**`metric`, `label`, `value`, `supporting`.
 
 Required metric/label; value is a nonnegative finite number or null. Supported identities:
 `enrolled-courses`, `started-courses`, `completed-courses`, `active-programs`,
@@ -709,7 +712,7 @@ Null displays `Unavailable`, never a numeric zero or sample icon. One column bel
 <a id="source-exl-academy-new-block-frontend-contracts-5-continue-learning"></a>
 ### 5. `continue-learning`
 
-**Logical item fields:** `loId`, `title`, `description`, `category`, `difficulty`,
+**Logical item fields:**`loId`, `title`, `description`, `category`, `difficulty`,
 `durationMinutes`, `deliveryFormat`, `state`, `progressPercent`, `image`, `action`.
 
 Required course-prefixed ID, title, explicit `STARTED`, and finite progress strictly
@@ -724,7 +727,7 @@ sorted, limited or inferred by the decorator. Grid 1/2/3 columns at base/600/900
 <a id="source-exl-academy-new-block-frontend-contracts-6-recommended-learning"></a>
 ### 6. `recommended-learning`
 
-**Logical item fields:** `kind`, `loId`, `title`, `description`, `category`,
+**Logical item fields:**`kind`, `loId`, `title`, `description`, `category`,
 `difficulty`, `durationMinutes`, `skills`, `deliveryFormat`, `reason`, `image`, `action`.
 
 Required kind (`course`/`learningProgram`), matching ID and title. All recommendation
@@ -739,21 +742,21 @@ new URL or page-size truncation is inferred. Preview selection is an explicit
 <a id="source-exl-academy-new-block-frontend-contracts-7-learning-path"></a>
 ### 7. `learning-path`
 
-**Logical item fields:** `kind`, `loId`, `title`, `description`, `state`,
+**Logical item fields:**`kind`, `loId`, `title`, `description`, `state`,
 `progressPercent`, `access`, `prerequisites`, `action`.
 
 - Optional first item `kind=summary`: associated program ID/name, optional supplied
-  overall progress/state/description. Program ID must have `learningProgram:` prefix.
-  At most one summary, before steps; it cannot substitute for an actual path.
+overall progress/state/description. Program ID must have `learningProgram:` prefix.
+At most one summary, before steps; it cannot substitute for an actual path.
 - Remaining kinds: `course`, `module`, `milestone`. Title is required. A course requires
-  its actual course ID. A module may reference a course or omit loId; it does not
-  establish a new catalog learning-object type. Milestones have no invented catalog ID.
+its actual course ID. A module may reference a course or omit loId; it does not
+establish a new catalog learning-object type. Milestones have no catalog ID.
 - Optional states: ENROLLED, STARTED, COMPLETED, UNAVAILABLE. Supplied progress is 0..100;
-  ENROLLED/STARTED/COMPLETED must agree with 0/(0,100)/100 when a percentage is supplied.
-  UNAVAILABLE cannot supply progress. A missing value is never inferred from state.
+ENROLLED/STARTED/COMPLETED must agree with 0/(0,100)/100 when a percentage is supplied.
+UNAVAILABLE cannot supply progress. A missing value is never inferred from state.
 - Optional access: AVAILABLE, LOCKED, UNAVAILABLE. Missing access makes no access claim.
-  Only explicit LOCKED renders "Locked"; nonavailable steps cannot supply an enabled action.
-  Prerequisites are explicit supplied text/list/links, never resolved from positions/titles.
+Only explicit LOCKED renders "Locked"; nonavailable steps cannot supply an enabled action.
+Prerequisites are explicit supplied text/list/links, never resolved from positions/titles.
 
 **Output:** optional program summary, followed by vertical OL/LI steps with H3, textual
 state/access, supplied prerequisites and individually named progress/actions. Milestones
@@ -763,7 +766,7 @@ membership inference, generated milestone or automatic lock. Remains vertical at
 <a id="source-exl-academy-new-block-frontend-contracts-8-skills-development"></a>
 ### 8. `skills-development`
 
-**Logical item fields:** `skill`, `category`, `description`, `evidence`, `related`,
+**Logical item fields:**`skill`, `category`, `description`, `evidence`, `related`,
 `score`, `scoreScale`, `assessedAt`, `practiceLabel`, `provenance`, `action`.
 
 Required name and one or more exact evidence codes:
@@ -779,14 +782,14 @@ Assessment fields without ASSESSMENT evidence are invalid.
 
 **Output:** UL/LI skill cards, H3, evidence chips, related content, then either
 "Not assessed"/"Assessment unavailable", or the exact practice label, score/scale,
-TIME, METER and explicit fictional-practice/non-qualification notice. No grading,
-threshold mapping, completion-based proficiency or official-exam claim.
+timestamp and METER. No grading threshold mapping, completion-based proficiency or
+official-exam claim is inferred.
 One column below 900px, two above; no hidden skill truncation.
 
 <a id="source-exl-academy-new-block-frontend-contracts-9-explore-categories"></a>
 ### 9. `explore-categories`
 
-**Logical item fields:** `category`, `description`, `courseCount`, `subcategories`, `image`, `action`.
+**Logical item fields:**`category`, `description`, `courseCount`, `subcategories`, `image`, `action`.
 
 Required exact approved category. No duplicates. Optional nonnegative integer course count;
 null omits the count, whereas supplied zero displays `0 courses`.
@@ -801,7 +804,7 @@ No title-derived taxonomy, frontend count or random category artwork.
 <a id="source-exl-academy-new-block-frontend-contracts-10-achievements"></a>
 ### 10. `achievements`
 
-**Logical item fields:** `title`, `description`, `type`, `loId`, `relatedLearning`,
+**Logical item fields:**`title`, `description`, `type`, `loId`, `relatedLearning`,
 `state`, `awardedAt`, `certificateStatus`, `certificateId`, `provenance`, `image`, `action`.
 
 Required explicit award title, type COURSE_COMPLETION/PROGRAM_COMPLETION, matching
@@ -812,8 +815,8 @@ Optional supplied award date, badge media and related-learning action.
 Optional certificate status:
 - Blank: no certificate availability claim.
 - UNAVAILABLE: `Certificate unavailable`; certificateId must be blank.
-- SYNTHETIC_COMPLETION_RECORD: explicit certificateId required; label it an internal
-  synthetic record, not an official credential.
+- AVAILABLE: explicit certificateId required; label it an internal
+record, not an official credential.
 
 There is deliberately **no download field/button**: current Phase 15 records have no
 downloadable asset or approved URL. A related-learning action is never a certificate
@@ -835,10 +838,10 @@ Mixed authored sections keep normal EDS section lifecycle. Default My Hub and th
 three-block consumer do not preload or accept the new blocks.
 
 The isolated draft is `/learning-blocks`. It uses bounded snapshots of already approved
-synthetic catalog/activity data, a visible test-only notice and preview-fragment actions.
+catalog/activity data, a visible test-only notice and preview-fragment actions.
 No catalog record, learner record, image, recommendation algorithm or credential is created.
 The optional-media tests use the existing local search asset only as a **media contract test**,
-not as course/category/badge artwork. Remote shell fixtures, if used, must be labeled.
+not as course/category/badge artwork. Remote shell assets, if used, must be labeled.
 
 Validation includes source-model order/registration, safe field boundaries, all block
 decorators, true empty/null/zero, malformed/status/ID/value/link cases, repetition,
@@ -858,16 +861,20 @@ No new backend DTO, selection rule, context calculation or API endpoint is intro
 <a id="source-exl-academy-personalized-hero-frontend-contract-personalized-hero-carousel---frontend-contract"></a>
 ## Personalized Hero Carousel - frontend contract
 
+The historical block identifier remains `personalized-hero-carousel` for API
+compatibility. Its current frontend presentation is a static personalized card grid,
+not a carousel; the responsive and media rules below describe the current behavior.
+
 Phase 25 pairs this contract with the
-[backend source/selection/API contract](../../exl-academy-backend/docs/exl-academy-backend-guide.md#source-exl-academy-personalized-hero-contract).
-See the [demo handover](exl-academy-demo-handover.md#source-exl-academy-demo-handover) for verification and shell
+[Backend Hero implementation](../../exl-academy-backend/actions/eds-block-orchestrator/learning-handlers.js).
+[See the Handover](exl-academy-demo-handover.md#source-exl-academy-demo-handover) for verification and shell
 limitations and the location of the detailed historical integration report.
 
 <a id="source-exl-academy-personalized-hero-frontend-contract-contract-ownership-and-raw-eds"></a>
 ### Contract ownership and raw EDS
 
 `personalized-hero-carousel` is separate from the original CSS-only `hero` and
-Learning Spotlight. The synthetic page backend owns its sole mandatory first instance.
+learning Spotlight. The page backend owns its sole mandatory first instance.
 This runtime-generated block is not added as a new author-selectable CMS model.
 Existing authoring models/four-cell contracts remain unchanged.
 
@@ -902,7 +909,7 @@ The dedicated raw contract is:
 </div>
 ```
 
-The example uses an existing catalog course and its explicit synthetic40% snapshot. Intro has
+The example uses an existing catalog course and its explicit 40% snapshot. Intro has
 exactly two DIV cells; items exactly four. No trailing cell omission or arbitrary
 heading level is permitted for this dedicated contract. Zero items is valid only
 with explicit empty/unavailable status and a truthful supplied description.
@@ -949,7 +956,7 @@ Exactly one Hero must be first and cannot be omitted; legacy Hero is forbidden i
 this route's optional plan. No other old block grammar is weakened or removed.
 
 Version-1 combined pages fail closed in this coordinated client. Standalone legacy
-raw block parsing and non-synthetic consumers retain their original supported grammar.
+raw block parsing and non- consumers retain their original supported grammar.
 The browser never constructs a missing Hero, selects its sources, fetches context
 separately, calculates progress or sorts/filters the server plan.
 
@@ -965,52 +972,118 @@ Hero readiness is verified specifically; its valid zero-card region is not hidde
 by the eight older learning blocks' empty helper. Any malformed/failed Hero rejects
 the whole staged page. No partially decorated neighbor is inserted.
 
-Loading/error retains the controller's original synthetic H1, disclosure, live feedback
+Loading/error retains the controller's original H1, disclosure, live feedback
 and Retry. Successful atomic insertion removes that temporary H1; the validated Hero
-owns the sole ready H1 and a Your learning H2 above actual cards. A later load restores
+owns the sole ready H1; cards follow without a Your learning H2. A later load restores
 the temporary heading while clearing old results. Sidebar code/URL behavior is retained.
 
-Repeated decoration of the same block is a no-op, including listeners and observers.
+Repeated decoration of the same block is a no-op.
 New requests continue using retained module references after shell path changes.
 The existing retained asset adapter also invokes optional module teardown when old
-results or failed/stale detached stages are discarded, disconnecting Hero resize
-observers/listeners rather than accumulating them across Retry or controller loads.
+results or failed/stale detached stages are discarded. The static Hero registers no
+resize observers, navigation listeners or pagination state.
 
 <a id="source-exl-academy-personalized-hero-frontend-contract-carousel-interaction-and-responsive-rules"></a>
-### Carousel interaction and responsive rules
+### Static personalized cards and responsive rules
 
-Follow the approved Phase 23 geometry:
+Every backend-supplied Hero card remains visible in source order without truncation,
+cloning or hidden pages. There are no carousel controls or carousel ARIA roles.
+CSS provides wrapping 280px cards (320px from 1600px), 16px gaps, 50px thumbnails
+and 16px/20px card padding, matching the reference's compact proportions. Cards do
+not stretch across the dashboard or to equal row heights. They shrink on narrow
+screens and grow naturally for complete titles or expanded disclosures.
+Compact cards contain small thumbnails, wrapping source titles, explicit states and
+native progress bars. Descriptions/metadata remain in native Learning details disclosures.
+A companion snapshot tile counts only the STARTED, ENROLLED and achievement highlights
+supplied to the Hero, not full learning-history totals or cohort-week completion. It
+does not add an activity record or change the source-card count.
+Greeting artwork and cards grow naturally with wrapping text.
 
-- Desktop Hero min-height 400px, 32px padding, track max760px, gap24px.
-- Tablet min-height384px, padding24px, gap16px.
-- Mobile min-height384px with natural growth, padding20px; below360px padding16px.
-- Two visible cards only when actual inner track width is at least600px; otherwise one.
-  At1440/768/390/320 the expected filled card widths are368/327/316/254px.
-- A lone card stays start-aligned and at most380px. A final unfilled page is not
-  cloned or stretched to pretend there are more records.
-- Cards min-height176px with complete wrapping text. Optional square media is56px,
- 64px on desktop, with containment rather than an invented focal-point crop.
-- The Hero's semantic header uses scoped auto-height, not the global EXL navigation
-  header's fixed64px height; wrapped greeting/supporting text must remain contained
-  without overlapping the card content.
+The version-4 page always includes four mandatory default blocks: Hero,
+suggested Cohorts, Recommended Learnings and Personalized Learning Paths.
+`defaultPlan` is the inventory, not a fixed render sequence. The welcome Hero stays
+first; AI personalizes `layoutPlan` by interleaving the other defaults with up to
+five optional sections. `optionalPlan` retains only their ordered occurrences.
+Backend/frontend validation requires defaults exactly once, no default omissions,
+hero first and exact layout/index mapping. The frontend does not regroup defaults
+or use CSS ordering, so visual and keyboard order agree. The same AI planning call
+also orders defaults when no optional section is chosen; no separate fallback order is introduced.
+Optional progress/catalog/award contracts remain unchanged.
 
-Previous/Next move an actual visible group without wrapping/cloning. End states
-are explicitly exposed while retaining focus on the activating control.
-Page indicators represent actual groups, never weeks/progress. Up to four pages
-use named 44px indicator targets; larger lists use arrows and a textual position.
-Mobile puts pagination targets on a second row. Zero/one page needs no controls.
+AI-selected sections now use the same reference-inspired card surfaces, section
+headings, typography, 8px corners, pill actions and automatic theme palette as the
+default carousels. Existing local photography/abstract artwork is decorative only.
+Continue Learning follows the supplied reference: bounded, image-first cards with
+rounded landscape artwork and open text below. A lone item keeps the same compact
+width as collection items instead of stretching its image across the section. Cards
+wrap with available space and shrink for narrow containers. Source
+images, complete wrapping titles, progress and supplied resume links are preserved.
+Category filters and delivery badges use supplied values only; no personal name,
+rating or bookmark behavior is added. Full descriptions use native **Course details**
+Disclosures, also in authored Continue Learning blocks alongside the category filters.
+Progress/actions remain outside disclosures and editing instrumentation is retained.
+Suggested Cohorts uses compact bordered carousel tiles with the original decorative
+learning navigation icon, visible source summaries, status badges and pill category
+filters instead of tall placeholder artwork. A single filtered card does not expand
+to fill the scroller. Native scrolling, reduced motion, focus controls, source order,
+completed-cohort exclusions and honest empty states remain unchanged.
+Metrics, skill evidence, awards, category counts and curriculum steps keep their
+exact source values and accessible controls; no new course data or links are created.
+The five optional AI slots remain separate (nine sections maximum). Recommendations
+prefer existing trusted history ranking, falling back to positive profile-interest
+catalog matches, with all activity IDs excluded and at most three suggestions.
+Learning-path cards use only existing ENROLLED/STARTED learning programs and exact
+source progress; completed programs are excluded. These cards are not newly authored
+custom paths. Both new carousels preserve their headings and honest empty states.
+They inherit automatic system themes, use local decorative reference artwork and
+independent native scrolling/reduced-motion controls, and dispose observers/listeners.
+No fake ratings/bookmarks or program routes are added. The legacy optional
+`recommended-learning` alias is excluded from My Hub to prevent duplicate suggestions;
+the separate optional `learning-path` curriculum contract is unchanged.
 
-Native Enter/Space activate buttons. ArrowLeft/ArrowRight work only on focused
-carousel controls; document keys and card links retain normal behavior. No autofocus,
-positive tabindex, global key handler, modal trap or auto-rotation is introduced.
-Resizing preserves a focused card/action's visibility instead of hiding focused content.
+With Hero schema 2, two additional cards precede the original source highlights:
+Cohort status/progress, then completed weeks and per-week indicators.
+They use only the explicit backend `cohort` projection, with seven additional intro
+facts: Cohort learner ID, Cohort ID, Cohort title, Cohort learner status, Cohort progress
+(%), Cohort weekly progress (%) and Cohort source. Missing, extra, inconsistent or
+non- metadata fails staging. Schema 1 remains supported unchanged.
+Only 100% weeks count as completed; partial weeks remain partial circles. Overall
+progress and status are not derived from those circles or dates. Both cards visibly
+identify their source and do not alter original item counts or snapshot
+totals. Forced colors displays numeric week percentages as well as native progress.
+
+The small **Your learning** eyebrow sits above the existing welcome H1 (no redundant
+h2). Since profiles lack personal names, the greeting remains role-based.
+Layered reference artwork fades into the theme surface from left to right and top to
+bottom. Container width bounds and shrinkable generic Cards columns address narrow
+layouts without a blanket page-level overflow-hiding rule. After EDS decoration,
+adjacent medium/compact AI-selected sections share fluid wrapping rows that grow to
+fill the final row; default/wide sections separate runs and lone sections fill the
+available width.
+Inner card and curriculum-step
+grids reflow within their actual available space rather than viewport-based column
+counts. Content determines height; there are no fixed dashboard spans, forced card
+heights, or fixed-width curriculum steps. Section/keyboard order remains unchanged.
+Default learning-collection carousels retain their intentional internal scrolling.
+
+Width requirements are ranked independently of the AI's content order:
+**full** (all mandatory defaults), **wide** (Continue Learning, Learning Path,
+Learning Spotlight and legacy Recommended Learning/hero), **medium** (Skills
+development, Cards, Columns), and **compact** (Learning Stats, Achievements,
+explore Categories). Full/wide sections always occupy their own row; only adjacent
+medium/compact panels may share one. Their preferred bases are 34rem/22rem, clamped
+to available space; these are not fixed widths. The central frontend map in
+`scripts/mock-learner-page.js` sets `data-layout-width` before decoration, and grouping
+happens afterward. Missing width definitions fail explicitly. Carousel card widths
+are container-bounded rather than viewport-column counts, preserving readable cards
+with the sidebar present. No backend plan, inventory or section order is changed.
 
 The greeting labels the region; cards use semantic lists/articles and H3 titles.
-Exact progress uses existing native labeled PROGRESS; award dates use TIME and an
-explicit synthetic/nonofficial notice. Position changes are politely announced only
-on deliberate user navigation. No movement animation is required; reduced-motion
-and forced-color styling retain visible controls/focus. Controlled semantic tests are
-not manual screen-reader or physical-device certification.
+Exact progress uses native labeled PROGRESS. Award dates use TIME and an explicit
+/nonofficial notice; awards never gain progress bars. Forced colors retains
+native progress and removes decorative backgrounds.
+No autofocus, key interception, motion, resize
+handlers or focus-hiding behavior is introduced.
 
 <a id="source-exl-academy-personalized-hero-frontend-contract-failure-empty-and-media-behavior"></a>
 ### Failure, empty and media behavior
@@ -1020,8 +1093,10 @@ no controls. Invalid raw content produces an explicit scoped error and fails str
 page staging, preserving safe page error/Retry and the temporary H1.
 
 Optional media uses the existing safe helper: failed supplied media is removed with a
-scoped warning, text retained, and no placeholder invented. Actual current Hero sources
-have no approved media/actions; optional-media tests are controlled contract evidence.
+scoped warning and text retained. Generic approved reference artwork decorates cards
+without supplied media; it is not asserted to depict that learning object or learner.
+The greeting banner is also decorative. Asset provenance and local filenames are
+[Listed in the README](../README.md#screenshot-inspired-dashboard-presentation).
 Footer icon failures remain separately visible/reportable and are not hidden by this block.
 
 
@@ -1034,10 +1109,9 @@ Footer icon failures remain separately visible/reportable and are not hidden by 
 **Frontend implementation and controlled local preview only.**
 **Not live My Hub integration, Gemini selection or ALM connectivity.**
 
-Authoritative source:
-[Phase 28 backend contract](../../exl-academy-backend/docs/exl-academy-backend-guide.md#source-exl-academy-cohort-course-outline-backend-contract)
-and [integration report](../../exl-academy-backend/docs/exl-academy-backend-guide.md#historical-sources).
-The [earlier frontend proposal](exl-academy-demo-handover.md#historical-sources)
+Backend implementation:
+[Course Outline data handler](../../exl-academy-backend/actions/eds-block-orchestrator/course-outline.js).
+[The Earlier frontend proposal](exl-academy-demo-handover.md#historical-sources)
 is historical; Phase 28's Curriculum title/canonical-binding/header-preview rules win.
 Interaction authority:
 [My Hub design](exl-academy-demo-handover.md#historical-sources).
@@ -1047,8 +1121,8 @@ Interaction authority:
 
 | Repository | Initial HEAD | Branch |
 | --- | --- | --- |
-| Frontend | `0edd32488080e1c9be25a1254344cecf8d2d82a4` | demo/clean-baseline-2026-12-04 |
-| Backend, reference only | `335f99bcb2344505fc81cb73187ab6f1ef79102c` | demo/clean-baseline-2026-12-04 |
+| Frontend | `0edd32488080e1c9be25a1254344cecf8d2d82a4` | /clean-baseline-2026-12-04 |
+| Backend, reference only | `335f99bcb2344505fc81cb73187ab6f1ef79102c` | /clean-baseline-2026-12-04 |
 
 Both started clean. No user changes were discarded. The final frontend commit/hash and
 clean-tree checks are supplied in the handoff; resolve this document's commit using
@@ -1063,32 +1137,32 @@ Seven new frontend files and one modified file:
 | [cohort-course-outline.js](../blocks/cohort-course-outline/cohort-course-outline.js) | Native accessible accordion, exact supplied content, header states, scoped invalid/error handling |
 | [cohort-course-outline.css](../blocks/cohort-course-outline/cohort-course-outline.css) | Scoped responsive hierarchy, controls, progress and focus |
 | [course-outline-preview.js](../scripts/course-outline-preview.js) | Isolated local bootstrap using existing EDS registration and retained asset factory |
-| [course-outline-preview.html](../drafts/course-outline-preview.html) | Four inert, exact backend-produced synthetic examples |
+| [course-outline-preview.html](../drafts/course-outline-preview.html) | Four inert, exact backend-produced examples |
 | [POC tests](../test/poc.test.mjs) | Includes focused source/parser/decorator/keyboard-state/error/preview-registration cases |
 | This document | Full A-I implementation, preview, checks, boundaries and limits |
 | [mock-learner-page-api.js](../scripts/mock-learner-page-api.js) | Small shared inert parser/copy extraction and a lazy preview-only entry point |
 
 No authoring model, package/dependency, global CSS, sidebar, Hero, old decorator or
-generated aggregate changes. Existing tests remain unchanged.
+generated aggregate changes. Existing tests retain their coverage with updated display-copy expectations.
 
 <a id="source-exl-academy-cohort-course-outline-frontend-integration-b-exact-contract-parsing"></a>
 ### B. Exact contract parsing
 
 [readCourseOutline](../scripts/course-outline-contract.js#L306) reconstructs the exact
-Phase 28/27 logical shape from named facts and source reference lists:
+Phase 27/28 logical shape from named facts and source reference lists:
 
 - One H2 header, H3 sections and H4 items; exactly four plain DIV cells on every row.
 - Separate Context title and **Curriculum title**, not a title used as identity.
-- Exact synthetic schema/source/version/provenance, canonical learner/program/instance
-  binding, section/item parent references, unique stable IDs and increasing explicit order.
+- Exact schema/source/version/provenance, canonical learner/program/instance
+binding, section/item parent references, unique stable IDs and increasing explicit order.
 - Nullable facts are required blank values, distinct from missing, zero or literal null.
 - Numeric values must be finite and obey their source status/evidence rules. No
-  frontend means, inherited child completion, title-derived order or inferred enrollment.
+frontend means, inherited child completion, title-derived order or inferred enrollment.
 - Known-empty child arrays and unavailable child detail remain distinct.
 - Header-only empty/unavailable messages retain their exact supplied semantics.
 - No actions/media are approved in Phase 29's actual source. Nonempty action cells,
-  anchors, images, videos, frames or other controls are rejected, not silently dropped.
-  The latent backend approved-action capability remains unchanged and needs later approval.
+anchors, images, videos, frames or other controls are rejected, not silently dropped.
+The latent backend approved-action capability remains unchanged and needs later approval.
 
 The raw response is one plain DIV containing the named block DIV. Its rows are:
 
@@ -1113,7 +1187,7 @@ creation/text nodes after validation. No unvalidated active HTML insertion.
 
 Raw tags/attributes, duplicate/unknown facts, incorrect headings/cells/parents/order,
 unsafe content and inconsistent states fail closed. EDS-generated root registration/
-loading metadata is accepted only by the decorator path; incoming raw HTML has its
+Loading metadata is accepted only by the decorator path; incoming raw HTML has its
 exact bare class and no predecorated attributes.
 
 Four specimen raw strings and **every reconstructed logical field** were independently
@@ -1147,32 +1221,32 @@ the approved multiple-open design, not screenshot-inferred behavior:
 
 - All sections with known nonempty children initially collapsed.
 - H3 contains a real native button with the exact source title, aria-expanded and a
-  unique instance-scoped aria-controls panel ID. H4 titles remain source-ordered.
+unique instance-scoped aria-controls panel ID. H4 titles remain source-ordered.
 - Native Enter/Space activation; no custom/global key handler, autofocus or focus trap.
 - Collapsed panels use native hidden plus the shared hidden CSS; their contents are
-  neither visible nor in the ordinary focus sequence.
+neither visible nor in the ordinary focus sequence.
 - Collapsing a controlled focused descendant restores focus to its button. Otherwise
-  activation focus remains undisturbed.
+activation focus remains undisturbed.
 - Multiple sections stay open independently. Repeated toggles change no source data.
 - First three sections visible initially; Show more reveals only actual remaining
-  sections. Show fewer preserves order/expansion and restores focus if necessary.
+sections. Show fewer preserves order/expansion and restores focus if necessary.
 - Known empty children produce a static H3 row. Unavailable children produce a static
-  row with truthful unavailable text, not a fake expander or new request.
+row with truthful unavailable text, not a fake expander or new request.
 - Native labeled progress displays exact supplied numbers including zero; unknown
-  percentage has no bar and does not become 100 from Completed.
+percentage has no bar and does not become 100 from Completed.
 - Program title, curriculum title and block H2 stay distinct; no new Hero/page H1.
 - Same-node decoration is a no-op. IDs/listeners/content are not duplicated.
 - Invalid content is replaced by one scoped alert and logged warning; unsafe root
-  attributes are removed, the failure notice is visible and neighbors remain intact.
+attributes are removed, the failure notice is visible and neighbors remain intact.
 
 The module uses no timer, autoplay, animated scrolling or transition. Shared reduced-
-motion/forced-color styles and scoped visible focus remain applicable.
+Motion/forced-color styles and scoped visible focus remain applicable.
 
 <a id="source-exl-academy-cohort-course-outline-frontend-integration-e-responsive-styling-and-controlled-preview"></a>
 ### E. Responsive styling and controlled preview
 
 Scoped CSS uses existing Roboto/Condensed, learning ink/accent/status tokens, borders/
-radii and native progress. No Tailwind, new fonts/icons/artwork or dashboard redesign.
+Radii and native progress. No Tailwind, new fonts/icons/artwork or dashboard redesign.
 Mobile-first natural-width wrapping; 16px section padding, 20px from 600px, 24px from
 900px. At desktop, title and state use shrinkable grid columns; smaller layouts stack.
 Minimum 44px buttons, visible focus, intrinsic status chips and no text clamping.
@@ -1184,7 +1258,7 @@ aem up --no-open --no-stop-other --html-folder drafts --html-mount /
 ```
 
 Open:
-[controlled synthetic preview](http://localhost:3000/course-outline-preview?rum=off).
+[Controlled preview](http://localhost:3000/course-outline-preview?rum=off).
 The existing rum=off option avoids optional preview telemetry. No backend listener,
 token, learner API or model request is needed to populate this static page.
 
@@ -1220,7 +1294,7 @@ despite a ready message. It was fixed at the bootstrap placement/readiness check
 reproduced in a focused registration test. That initial result is not called a pass.
 
 Exact 1440/768/390 or physical-device/native-overflow measurements were **not executed**:
-current browser tools do not expose viewport resize or permit arbitrary Playwright
+Current browser tools do not expose viewport resize or permit arbitrary Playwright
 execution. CSS/source checks and current-viewport observations are not substituted
 for those measurements. Manual follow-up: resize the preview to desktop/tablet/mobile,
 open multiple sections and inspect wrapping, focus and overflow before broader acceptance.
@@ -1263,24 +1337,24 @@ No package installation, backend regression execution or source/contract update.
 
 Backend repository, Phase 27 dataset/projection/validation and Phase 28 contract remain
 unchanged. Existing Hero, sidebar, global shell, old blocks/styles, live parser names/
-page API schema v2, one-plus-five/six-total planning, learner selection, old asset
+Page API schema v2, one-plus-five/six-total planning, learner selection, old asset
 inventories and normal My Hub behavior are preserved.
 
 Only the existing raw parse/copy routine is shared with the new preview entry. Live
 envelope/name validation and controller flow remain unchanged. No backend endpoint,
-Gemini descriptor/prompt/planner change, live curriculum request or new data fixture.
-The static synthetic HTML is an approved development example, not a raw ALM capture.
+gemini descriptor/prompt/planner change, live curriculum request or new data.
+The static HTML is an approved development example, not a raw ALM capture.
 
 <a id="source-exl-academy-cohort-course-outline-frontend-integration-h-limitations"></a>
 ### H. Limitations
 
 - Not live API/My Hub integration, ALM connectivity, real Gemini planning or production
-  deployment. Native network/provider counts were not independently instrumented.
+deployment. Native network/provider counts were not independently instrumented.
 - No approved navigation/media, so no actions/images/videos are created.
 - Exact desktop/tablet/mobile viewport metrics, manual screen-reader/WCAG certification,
-  physical devices, other browser engines and full branded-shell acceptance are unverified.
+physical devices, other browser engines and full branded-shell acceptance are unverified.
 - Production bundle command does not exist; authoring JSON build is not mislabeled as it.
-- Earlier shell403/backend-listener limits were neither tested nor worked around here.
+- Earlier shell 403/backend-listener limits were neither tested nor worked around here.
 
 <a id="source-exl-academy-cohort-course-outline-frontend-integration-i-next-recommendation"></a>
 ### I. Next recommendation
@@ -1319,7 +1393,7 @@ Available historical documents:
 - `docs/exl-academy-my-hub-wireframes.md`
 - `docs/exl-academy-visual-composition.md`
 
-## Synthetic cohort and course detail pages
+## cohort and course detail pages
 
 See the README sections of both repositories. Frontend: `blocks/cohort-detail`,
 `blocks/course-detail`, `scripts/detail-pages.js`, `styles/detail-pages.css`. Backend:

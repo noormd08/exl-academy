@@ -36,11 +36,8 @@ export default function decorate(block) {
       appendState(doc, body, item.state);
       body.append(el(doc, 'p', 'learning-related', item.related));
       if (item.awardedAt) body.append(time(doc, item.awardedAt, 'Awarded '));
-      body.append(el(doc, 'p', 'learning-notice', 'Explicit synthetic demo award.'));
-      if (item.certificateStatus) {
-        const notice = item.certificateStatus === 'UNAVAILABLE' ? 'Certificate unavailable'
-          : `Internal synthetic completion record: ${item.certificateId}. Not an official credential.`;
-        body.append(el(doc, 'p', 'learning-certificate', notice));
+      if (item.certificateStatus === 'UNAVAILABLE') {
+        body.append(el(doc, 'p', 'learning-certificate', 'Certificate unavailable'));
       }
       appendImage(doc, article, item.image);
       appendActions(doc, body, item.title, [{ link: item.action }]);

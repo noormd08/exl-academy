@@ -5,10 +5,10 @@ import {
 
 export function renderCourse(doc, block, data) {
   const { course, prerequisites, cohorts } = data;
-  doc.title = `${course.title} | EXL Academy synthetic demo`;
+  doc.title = `${course.title} | EXL Academy`;
   const header = el(doc, 'div', 'detail-header');
   header.append(
-    el(doc, 'p', 'detail-eyebrow', 'Synthetic demo course'),
+    el(doc, 'p', 'detail-eyebrow', 'Course'),
     el(doc, 'h1', '', course.title),
     el(doc, 'p', 'detail-summary', course.shortDescription),
     meta(doc, [

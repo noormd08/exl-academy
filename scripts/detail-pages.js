@@ -1,5 +1,6 @@
 import { pageContext } from './page-context.js';
 import { resolveApiOrigin } from './api-config.js';
+import { cleanDisplayCopy } from './learning-block-utils.js';
 
 export const BANNER = Object.freeze({
   heading: 'Keep building your next capability.',
@@ -25,7 +26,7 @@ export const statusLabel = (status) => STATUS_LABELS[status] || status;
 export function el(doc, tag, className, text) {
   const node = doc.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
+  if (text !== undefined) node.textContent = cleanDisplayCopy(text);
   return node;
 }
 
@@ -92,8 +93,8 @@ export function banner(doc) {
 export function stateMessage(doc, kind, type) {
   const messages = {
     loading: `Loading ${type} details...`,
-    'not-found': `This synthetic ${type} could not be found.`,
-    error: `The synthetic ${type} details could not be loaded. Check that the local demo backend is running.`,
+    'not-found': `This ${type} could not be found.`,
+    error: `The ${type} details could not be loaded. Check that the local service is running.`,
   };
   const node = el(doc, 'p', `detail-state detail-state-${kind}`, messages[kind]);
   node.setAttribute('role', kind === 'loading' ? 'status' : 'alert');

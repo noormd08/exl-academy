@@ -5,11 +5,11 @@ import {
 
 export function renderCohort(doc, block, data) {
   const { cohort, program, courses } = data;
-  doc.title = `${cohort.title} | EXL Academy synthetic demo`;
+  doc.title = `${cohort.title} | EXL Academy`;
   const header = el(doc, 'div', 'detail-header');
   const status = el(doc, 'span', `detail-status detail-status-${cohort.status.toLowerCase()}`, statusLabel(cohort.status));
   header.append(
-    el(doc, 'p', 'detail-eyebrow', 'Synthetic demo cohort'),
+    el(doc, 'p', 'detail-eyebrow', 'Cohort'),
     el(doc, 'h1', '', cohort.title),
     status,
     el(doc, 'p', 'detail-summary', cohort.shortDescription),

@@ -1,0 +1,258 @@
+.suggested-cohorts {
+  min-width: 0;
+  padding: 0;
+  color: var(--text-color, #242424);
+}
+
+.suggested-cohorts .suggested-cohorts-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.suggested-cohorts h2 {
+  margin: 0;
+  font-size: var(--exl-learning-type-section, 24px);
+  line-height: 1.3;
+}
+
+.suggested-cohorts .suggested-cohorts-notice,
+.suggested-cohorts .suggested-cohorts-meta {
+  color: var(--dark-color, #505050);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.suggested-cohorts .suggested-cohorts-notice {
+  margin: 8px 0 0;
+}
+
+.suggested-cohorts .suggested-cohorts-filters {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.suggested-cohorts .suggested-cohorts-filters .suggested-cohorts-filter {
+  min-height: 44px;
+  margin: 0;
+  border: 1px solid var(--exl-dashboard-border, #ddd);
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: var(--exl-dashboard-surface, #fff);
+  color: var(--text-color, #242424);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.suggested-cohorts .suggested-cohorts-filters .suggested-cohorts-filter:hover {
+  border-color: var(--link-color, #294dcc);
+  background: var(--exl-dashboard-hover, #ededed);
+  color: var(--text-color, #242424);
+}
+
+.suggested-cohorts .suggested-cohorts-filters .suggested-cohorts-filter[aria-pressed="true"] {
+  border-color: var(--link-color, #294dcc);
+  background: var(--exl-dashboard-accent-soft, #eaf0ff);
+  color: var(--link-color, #294dcc);
+}
+
+.suggested-cohorts .suggested-cohorts-list {
+  display: flex;
+  gap: 16px;
+  margin: 20px 0 0;
+  padding: 0 0 16px;
+  overflow: auto hidden;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--link-color, #294dcc) var(--light-color, #eee);
+}
+
+.suggested-cohorts .suggested-cohorts-card {
+  display: flex;
+  flex: 0 0 min(100%, 24rem);
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--exl-dashboard-border, #ddd);
+  border-radius: 8px;
+  padding: 20px;
+  background: var(--exl-dashboard-surface, #fff);
+  scroll-snap-align: start;
+}
+
+.suggested-cohorts .suggested-cohorts-card-link {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  border-radius: 4px;
+  color: var(--text-color, #242424);
+  text-decoration: none;
+}
+
+.suggested-cohorts .suggested-cohorts-card-link:hover {
+  color: var(--link-hover-color, #193799);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.suggested-cohorts .suggested-cohorts-card-link h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.suggested-cohorts .suggested-cohorts-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.suggested-cohorts .suggested-cohorts-meta span + span::before {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: currentcolor;
+  vertical-align: middle;
+  content: "";
+}
+
+.suggested-cohorts .suggested-cohorts-media {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--exl-dashboard-accent-soft, #eaf0ff);
+}
+
+.suggested-cohorts .suggested-cohorts-icon {
+  width: 28px;
+  height: 28px;
+  background: var(--link-color, #294dcc);
+  mask: url("../../icons/nav-my-learning.svg") center / contain no-repeat;
+}
+
+.suggested-cohorts .suggested-cohorts-status {
+  align-self: flex-start;
+  max-width: 100%;
+  border-radius: 4px;
+  padding: 3px 8px;
+  background: var(--exl-dashboard-accent-soft, #eaf0ff);
+  color: var(--link-color, #294dcc);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.suggested-cohorts .suggested-cohorts-description {
+  margin: 0;
+  color: var(--dark-color, #505050);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.suggested-cohorts .suggested-cohorts-navigation {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.suggested-cohorts .suggested-cohorts-navigation button {
+  position: relative;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  margin: 0;
+  border: 1px solid var(--exl-dashboard-border, #ddd);
+  border-radius: 50%;
+  padding: 0;
+  background: var(--exl-dashboard-surface, #fff);
+  color: var(--text-color, #242424);
+  font-size: 0;
+}
+
+.suggested-cohorts .suggested-cohorts-navigation button:hover {
+  border-color: var(--link-color, #294dcc);
+  background: var(--exl-dashboard-hover, #ededed);
+}
+
+.suggested-cohorts .suggested-cohorts-navigation button::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid currentcolor;
+  border-right: 2px solid currentcolor;
+  content: "";
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.suggested-cohorts .suggested-cohorts-navigation button:first-child::after {
+  margin-left: -3px;
+  transform: translate(-50%, -50%) rotate(-135deg);
+}
+
+.suggested-cohorts .suggested-cohorts-navigation button::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  background: currentcolor;
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.suggested-cohorts .suggested-cohorts-navigation button:not(:first-child)::after {
+  margin-left: 3px;
+}
+
+.suggested-cohorts button[aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.suggested-cohorts :is(a, button, [tabindex]):focus-visible {
+  outline: 3px solid var(--exl-learning-focus, #294dcc);
+  outline-offset: 3px;
+}
+
+.suggested-cohorts [hidden] {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .suggested-cohorts .suggested-cohorts-card,
+  .suggested-cohorts .suggested-cohorts-status,
+  .suggested-cohorts .suggested-cohorts-media,
+  .suggested-cohorts .suggested-cohorts-filters .suggested-cohorts-filter,
+  .suggested-cohorts .suggested-cohorts-navigation button {
+    border-color: canvastext;
+    background: canvas;
+    color: canvastext;
+  }
+
+  .suggested-cohorts .suggested-cohorts-icon {
+    background: canvastext;
+  }
+
+  .suggested-cohorts .suggested-cohorts-filters [aria-pressed="true"] {
+    outline: 2px solid highlight;
+    outline-offset: -4px;
+  }
+}

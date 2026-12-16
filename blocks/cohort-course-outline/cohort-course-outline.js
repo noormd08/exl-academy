@@ -1,6 +1,6 @@
 import { COURSE_OUTLINE, readCourseOutline } from '../../scripts/course-outline-contract.js';
 import {
-  el, chip, appendProgress, LearningContentError,
+  el, chip, appendProgress, cleanDisplayCopy, LearningContentError,
 } from '../../scripts/learning-block-utils.js';
 
 const decorated = new WeakSet();
@@ -43,7 +43,7 @@ export default function decorate(block) {
     const header = el(doc, 'header', 'learning-header course-outline-header');
     const heading = el(doc, 'h2', '', data.heading);
     heading.id = prefix;
-    header.append(heading, el(doc, 'p', 'learning-notice', 'Synthetic demo curriculum; not ALM curriculum or a real cohort.'));
+    header.append(heading);
     if (data.context !== null) {
       const context = el(doc, 'div', 'course-outline-context');
       context.append(el(doc, 'p', 'course-outline-program-title', data.context.title));
@@ -88,7 +88,7 @@ export default function decorate(block) {
           title.append(button);
           section.append(panel);
         } else {
-          title.textContent = record.title;
+          title.textContent = cleanDisplayCopy(record.title);
           if (record.lessons === null) section.append(el(doc, 'p', 'learning-unavailable', 'Section details unavailable'));
         }
         section.hidden = index >= 3;

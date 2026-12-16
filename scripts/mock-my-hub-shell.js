@@ -1,7 +1,23 @@
 import { el } from './learning-block-utils.js';
 
 const STATIC_ITEMS = ['My Learning', 'My Achievements', 'Premium Search', 'Instructor View', 'Help Center'];
-let navigationNumber = 0;
+
+function profile(doc) {
+  const root = el(doc, 'div', 'mock-my-hub-profile');
+  const avatar = el(doc, 'span', 'mock-my-hub-avatar', 'Y');
+  avatar.setAttribute('aria-hidden', 'true');
+  const text = el(doc, 'div');
+  const greeting = el(doc, 'p', 'mock-my-hub-greeting', 'Your Learning');
+  text.append(greeting);
+  root.append(avatar, text);
+  return {
+    root,
+    update(heading = 'Your Learning') {
+      greeting.textContent = heading;
+      avatar.textContent = heading.replace(/^Welcome, /, '').slice(0, 1).toUpperCase();
+    },
+  };
+}
 
 function navigation(doc, view) {
   const nav = el(doc, 'nav', 'mock-my-hub-navigation');
@@ -10,6 +26,13 @@ function navigation(doc, view) {
   const current = el(doc, 'a', 'mock-my-hub-current', 'Your Learning');
   current.setAttribute('href', view.location.href);
   current.setAttribute('aria-current', 'page');
+  const premiumIcon = el(doc, 'img', 'mock-my-hub-premium-icon');
+  premiumIcon.setAttribute('src', '/icons/premium-icon.svg');
+  premiumIcon.setAttribute('alt', '');
+  premiumIcon.setAttribute('aria-hidden', 'true');
+  premiumIcon.setAttribute('width', '20');
+  premiumIcon.setAttribute('height', '20');
+  current.append(premiumIcon);
   current.addEventListener('click', () => current.setAttribute('href', view.location.href));
   const active = el(doc, 'li');
   active.append(current);
@@ -23,7 +46,7 @@ function navigation(doc, view) {
     doc,
     'p',
     'mock-my-hub-navigation-notice',
-    'Other sections are not available in this demo.',
+    'Other sections are unavailable.',
   ));
   return { nav, current };
 }
@@ -33,67 +56,13 @@ export default function createMockMyHubShell(doc, view) {
   const root = el(doc, 'div', 'mock-my-hub-shell');
   const sidebar = el(doc, 'aside', 'mock-my-hub-sidebar');
   const desktop = navigation(doc, view);
+  const desktopProfile = profile(doc);
   const sidebarContent = el(doc, 'div', 'mock-my-hub-sidebar-content');
-  sidebarContent.append(el(doc, 'p', 'mock-my-hub-title', 'Your Learning'), desktop.nav);
+  sidebarContent.append(desktopProfile.root, desktop.nav);
   sidebar.append(sidebarContent);
 
   const content = el(doc, 'div', 'mock-my-hub-content');
-  const band = el(doc, 'div', 'mock-my-hub-navigation-band');
-  const toggle = el(doc, 'button', 'button secondary', 'Navigation');
-  toggle.type = 'button';
-  toggle.setAttribute('aria-haspopup', 'dialog');
-  toggle.setAttribute('aria-expanded', 'false');
-  band.append(toggle, el(doc, 'span', 'mock-my-hub-active-label', 'Your Learning'));
-  content.append(band);
-
-  navigationNumber += 1;
-  const dialog = el(doc, 'dialog', 'mock-my-hub-drawer');
-  dialog.id = `mock-my-hub-navigation-${navigationNumber}`;
-  const title = el(doc, 'h2', '', 'Your Learning navigation');
-  title.id = `${dialog.id}-title`;
-  dialog.setAttribute('aria-labelledby', title.id);
-  toggle.setAttribute('aria-controls', dialog.id);
-  const close = el(doc, 'button', 'button secondary', 'Close');
-  close.type = 'button';
-  const drawerHeading = el(doc, 'div', 'mock-my-hub-drawer-heading');
-  drawerHeading.append(title, close);
-  const drawerNavigation = navigation(doc, view);
-  dialog.append(drawerHeading, drawerNavigation.nav);
-  root.append(sidebar, content, dialog);
-
-  const desktopWidth = view.matchMedia('(min-width: 900px)');
-  toggle.addEventListener('click', () => {
-    if (dialog.open) return;
-    dialog.showModal();
-    toggle.setAttribute('aria-expanded', 'true');
-    close.focus();
-  });
-  close.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      dialog.close();
-      return;
-    }
-    if (event.key !== 'Tab' || !dialog.open) return;
-    const active = doc.activeElement;
-    const first = close;
-    const last = drawerNavigation.current;
-    if ((event.shiftKey && (active === first || active === dialog))
-      || (!event.shiftKey && (active === last || active === dialog))) {
-      event.preventDefault();
-      event.stopPropagation();
-      (event.shiftKey ? last : first).focus();
-    }
-  });
-  dialog.addEventListener('close', () => {
-    toggle.setAttribute('aria-expanded', 'false');
-    (desktopWidth.matches ? desktop.current : toggle).focus();
-  });
-  desktopWidth.addEventListener('change', () => {
-    if (desktopWidth.matches && dialog.open) dialog.close();
-  });
+  root.append(sidebar, content);
 
   const header = doc.body?.querySelector(':scope > header');
   if (header) {
@@ -108,5 +77,11 @@ export default function createMockMyHubShell(doc, view) {
       view.addEventListener('resize', updateHeaderOffset);
     }
   }
-  return { root, content };
+  return {
+    root,
+    content,
+    setGreeting(heading) {
+      desktopProfile.update(heading);
+    },
+  };
 }

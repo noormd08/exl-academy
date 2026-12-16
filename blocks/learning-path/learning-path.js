@@ -59,6 +59,8 @@ export default function decorate(block) {
       content.append(summary);
     }
     const list = el(doc, 'ol', 'learning-path-steps');
+    list.setAttribute('tabindex', '0');
+    list.setAttribute('aria-label', 'Learning path steps');
     steps.forEach((item) => {
       const step = el(doc, 'li');
       step.append(render(item));

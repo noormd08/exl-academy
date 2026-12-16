@@ -77,10 +77,23 @@ export function requireContent(condition, message = 'Invalid supplied content.')
   if (!condition) throw new LearningContentError(message);
 }
 
+export function cleanDisplayCopy(value, { capitalize = true } = {}) {
+  const source = String(value);
+  if (/^[\w:-]+$/.test(source.trim()) && /[:_]/.test(source.trim())) return source;
+  const cleaned = source
+    .replace(/\bDemo(?:\s+Program)?\s*:\s*/gi, '')
+    .replace(/\bDemo\s+award\s*:\s*/gi, '')
+    .replace(/\b(?:synthetic|fictional|simulated|demo|mock|fixture)s?(?:[-_][\w]+)*\b/gi, '')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+  return capitalize ? cleaned.replace(/^[a-z]/, (letter) => letter.toUpperCase()) : cleaned;
+}
+
 export function el(doc, tag, className = '', value = null) {
   const node = doc.createElement(tag);
   if (className) node.className = className;
-  if (value !== null) node.textContent = value;
+  if (value !== null) node.textContent = cleanDisplayCopy(value);
   return node;
 }
 
@@ -196,9 +209,16 @@ export function image(cell, doc = cell?.ownerDocument) {
   };
 }
 
-function cloneRich(node, doc, skip = null) {
+function cloneRich(node, doc, skip = null, display = false) {
   if (node === skip) return null;
-  if (node.nodeType === 3) return doc.createTextNode(node.textContent);
+  if (node.nodeType === 3) {
+    if (!display) return doc.createTextNode(node.textContent);
+    const raw = node.textContent;
+    const leading = raw.match(/^\s*/)?.[0] || '';
+    const trailing = raw.match(/\s*$/)?.[0] || '';
+    const content = raw.slice(leading.length, raw.length - trailing.length || undefined);
+    return doc.createTextNode(`${leading}${cleanDisplayCopy(content, { capitalize: false })}${trailing}`);
+  }
   requireContent(node.nodeType === 1 && RICH_TAGS.has(node.tagName), 'Unsupported rich text.');
   checkAttributes(node);
   const copy = el(doc, node.tagName.toLowerCase());
@@ -207,7 +227,7 @@ function cloneRich(node, doc, skip = null) {
     requireContent(node.textContent.trim(), 'Missing link label.');
   }
   [...node.childNodes].forEach((child) => {
-    const result = cloneRich(child, doc, skip);
+    const result = cloneRich(child, doc, skip, display);
     if (result) copy.append(result);
   });
   return instrument(node, copy);
@@ -216,7 +236,9 @@ function cloneRich(node, doc, skip = null) {
 export function rich(cell, className = '') {
   if (!cell) return null;
   const container = el(cell.ownerDocument, 'div', className);
-  [...cell.childNodes].forEach((node) => container.append(cloneRich(node, cell.ownerDocument)));
+  [...cell.childNodes].forEach((node) => {
+    container.append(cloneRich(node, cell.ownerDocument, null, true));
+  });
   return instrument(cell, container);
 }
 

@@ -24,7 +24,6 @@ async function prepare(main, dependencies) {
       example.hidden = true;
       examples.push(example);
       example.dataset.outlineExample = template.dataset.outlineExample;
-      example.append(el(doc, 'p', 'learning-notice', template.dataset.outlineExample));
       try {
         // eslint-disable-next-line no-await-in-loop
         const section = await parseCourseOutlineEdsSection(template.innerHTML, doc);
@@ -34,7 +33,7 @@ async function prepare(main, dependencies) {
         if (!(error instanceof LearningContentError)
           && !(error instanceof MockLearnerPageError)) throw error;
         invalid = true;
-        const notice = el(doc, 'p', 'learning-error', 'This synthetic preview example is invalid.');
+        const notice = el(doc, 'p', 'learning-error', 'This preview example is invalid.');
         notice.setAttribute('role', 'alert');
         example.append(notice);
         // eslint-disable-next-line no-console
@@ -71,7 +70,7 @@ async function prepare(main, dependencies) {
     main.dataset.outlinePreviewState = complete && !invalid ? 'ready' : 'invalid';
     if (status) {
       status.textContent = complete && !invalid
-        ? 'Controlled synthetic preview ready. No learner API or provider request.'
+        ? 'Preview ready. No learner API or provider request.'
         : 'The controlled preview could not be fully validated or loaded.';
     }
     doc.body.classList.add('appear');

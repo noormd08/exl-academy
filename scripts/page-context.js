@@ -2,10 +2,9 @@ export const PAGE_CONTEXT_KEY = 'exl-academy:page-context:v1';
 export const MAX_PAGE_CONTEXTS = 5;
 
 const ROUTES = Object.freeze({
-  '/for-you': { pageType: 'my-hub' },
   '/learning-blocks': { pageType: 'learning-blocks-preview', title: 'New learning blocks' },
   '/course-outline-preview': {
-    pageType: 'course-outline-preview', title: 'Course Outline - controlled synthetic preview',
+    pageType: 'course-outline-preview', title: 'Course Outline preview',
   },
 });
 const DETAIL_ROUTES = Object.freeze({ cohort: /^\/cohort\/(\d{6})$/, course: /^\/course\/(\d{6})$/ });
@@ -20,15 +19,16 @@ export function routeFor(path) {
   if (!type) return undefined;
   return { pageType: type, entityType: type, entityId: path.match(DETAIL_ROUTES[type])[1] };
 }
-const validLearner = (id) => /^DEMO_USER_00[1-9]$|^DEMO_USER_010$/.test(id);
+const validLearner = (id) => /^DEMO_USER_00[1-9]$|^DEMO_USER_01[0-4]$/.test(id);
 const emptyState = () => ({
   schemaVersion: 1, activeLearnerId: null, currentPath: null, histories: {},
 });
 
-function normalizePage(page, now = Date.now()) {
+function normalizePage(page, now = Date.now(), allowLegacyHub = false) {
   if (!page || typeof page !== 'object' || Array.isArray(page)
     || Object.keys(page).some((key) => !PAGE_KEYS.includes(key))) return null;
-  const route = routeFor(page.path);
+  const route = routeFor(page.path)
+    || (allowLegacyHub && page.path === '/for-you' ? { pageType: 'my-hub' } : undefined);
   if (!route || route.pageType !== page.pageType || page.source !== 'browser-observed'
     || typeof page.visitedAt !== 'string') return null;
   const time = Date.parse(page.visitedAt);
@@ -71,6 +71,20 @@ export function createPageContextManager({
     // eslint-disable-next-line no-console
     console.warn('[page-context] Session context unavailable or invalid.');
   }
+  function save() {
+    if (degraded) return;
+    try {
+      storage().setItem(PAGE_CONTEXT_KEY, JSON.stringify(state));
+    } catch {
+      warn();
+      degraded = true;
+      try {
+        storage().removeItem(PAGE_CONTEXT_KEY);
+      } catch {
+        warn();
+      }
+    }
+  }
   function read(refresh = false) {
     if (state && (!refresh || degraded)) return state;
     let raw;
@@ -91,45 +105,34 @@ export function createPageContextManager({
       if (!parsed || parsed.schemaVersion !== 1 || !parsed.histories
         || typeof parsed.histories !== 'object' || Array.isArray(parsed.histories)
         || (parsed.activeLearnerId !== null && !validLearner(parsed.activeLearnerId))
-        || (parsed.currentPath !== null && !routeFor(parsed.currentPath))
+        || (parsed.currentPath !== null && parsed.currentPath !== '/for-you' && !routeFor(parsed.currentPath))
         || (parsed.activeLearnerId === null && parsed.currentPath !== null)
         || Object.keys(parsed).some((key) => !['schemaVersion', 'activeLearnerId', 'currentPath', 'histories'].includes(key))) {
         throw new Error('Invalid session context.');
       }
       const histories = {};
+      let migrated = parsed.currentPath === '/for-you';
       Object.entries(parsed.histories).forEach(([id, pages]) => {
         if (!validLearner(id) || !Array.isArray(pages) || pages.length > MAX_PAGE_CONTEXTS) {
           throw new Error('Invalid session history.');
         }
-        const valid = pages.map((page) => normalizePage(page, now()));
+        const valid = pages.map((page) => normalizePage(page, now(), true));
         if (valid.some((page) => !page)) throw new Error('Invalid session page.');
-        histories[id] = valid;
+        histories[id] = valid.filter((page) => page.path !== '/for-you');
+        if (histories[id].length !== valid.length) migrated = true;
       });
       state = {
         schemaVersion: 1,
         activeLearnerId: parsed.activeLearnerId,
-        currentPath: parsed.currentPath,
+        currentPath: parsed.currentPath === '/for-you' ? null : parsed.currentPath,
         histories,
       };
+      if (migrated) save();
     } catch {
       warn();
       state = emptyState();
     }
     return state;
-  }
-  function save() {
-    if (degraded) return;
-    try {
-      storage().setItem(PAGE_CONTEXT_KEY, JSON.stringify(state));
-    } catch {
-      warn();
-      degraded = true;
-      try {
-        storage().removeItem(PAGE_CONTEXT_KEY);
-      } catch {
-        warn();
-      }
-    }
   }
   function selectLearner(id) {
     const current = read();

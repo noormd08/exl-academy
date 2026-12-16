@@ -312,7 +312,7 @@ export function readCourseOutline(block, { raw = false } = {}) {
   const headerValues = facts(header[1]);
   requireContent(take(headerValues, 'Row kind') === 'header', 'Outline header must be first.');
   const data = { ...group(headerValues, META), heading: body.title, message: body.description };
-  requireContent(data.demoOnly === 'true' || data.demoOnly === 'false', 'Invalid demo marker.');
+  requireContent(data.demoOnly === 'true' || data.demoOnly === 'false', 'Invalid preview marker.');
   data.demoOnly = data.demoOnly === 'true';
   [['provenance', 'Provenance available', PROVENANCE], ['context', 'Context available', CONTEXT],
     ['binding', 'Binding available', BINDING], ['curriculum', 'Curriculum available', CURRICULUM]]

@@ -7,6 +7,10 @@ import {
 } from './personalized-hero-contract.js';
 import { pageContext } from './page-context.js';
 import { resolveApiOrigin } from './api-config.js';
+import {
+  DEFAULT_BLOCKS, SUGGESTED_COHORTS, COLLECTION_BLOCKS,
+  readSuggestedCohorts, readLearningCollection,
+} from './default-blocks.js';
 
 export const DEMO_LEARNERS = Object.freeze([
   Object.freeze({ id: 'DEMO_USER_001', label: 'Developer' }),
@@ -20,9 +24,15 @@ export const DEMO_LEARNERS = Object.freeze([
   Object.freeze({ id: 'DEMO_USER_009', label: 'Cloud Engineer' }),
   Object.freeze({ id: 'DEMO_USER_010', label: 'New Joiner' }),
 ]);
+export const ROLE_DEMO_LEARNERS = Object.freeze([
+  Object.freeze({ id: 'DEMO_USER_011', label: 'Business User' }),
+  Object.freeze({ id: 'DEMO_USER_012', label: 'Developer' }),
+  Object.freeze({ id: 'DEMO_USER_013', label: 'Administrator' }),
+  Object.freeze({ id: 'DEMO_USER_014', label: 'Business Leader' }),
+]);
 
 // Frontend implementation support, not a replacement for backend registry eligibility.
-export const PAGE_BLOCKS = Object.freeze(['cards', 'columns', 'hero', ...LEARNING_BLOCKS, PERSONALIZED_HERO]);
+export const PAGE_BLOCKS = Object.freeze(['cards', 'columns', 'hero', ...LEARNING_BLOCKS, ...DEFAULT_BLOCKS]);
 const LEARNING_EMPTY_REASONS = Object.freeze({
   'learning-spotlight': 'no_featured_learning',
   'continue-learning': 'no_started_courses',
@@ -58,19 +68,34 @@ export function isMockLearnerPageEnabled(location) {
 }
 
 export function validateMockLearnerPage(response) {
-  requirePage(hasFields(response, ['schemaVersion', 'demoOnly', 'source', 'optionalPlan', 'sections', 'omittedSections'])
-    && response.schemaVersion === 2 && response.demoOnly === true && response.source === 'synthetic-demo'
+  requirePage(hasFields(response, ['schemaVersion', 'demoOnly', 'source', 'defaultPlan', 'optionalPlan', 'layoutPlan', 'sections', 'omittedSections'])
+    && response.schemaVersion === 4 && response.demoOnly === true && response.source === 'synthetic-demo'
     && Array.isArray(response.sections) && Array.isArray(response.omittedSections));
   requirePage(hasFields(response.optionalPlan, ['schemaVersion', 'blocks'])
     && response.optionalPlan.schemaVersion === 1 && Array.isArray(response.optionalPlan.blocks));
+  requirePage(hasFields(response.defaultPlan, ['schemaVersion', 'blocks'])
+    && response.defaultPlan.schemaVersion === 1 && Array.isArray(response.defaultPlan.blocks)
+    && Reflect.ownKeys(response.defaultPlan.blocks).length === DEFAULT_BLOCKS.length + 1
+    && response.defaultPlan.blocks.length === DEFAULT_BLOCKS.length
+    && DEFAULT_BLOCKS.every((name, index) => response.defaultPlan.blocks[index] === name));
   const optional = response.optionalPlan.blocks;
   requirePage(optional.length <= 5
     && Reflect.ownKeys(optional).length === optional.length + 1
     && [...optional].every((name, index) => Object.hasOwn(optional, index)
-      && PAGE_BLOCKS.includes(name) && name !== 'hero' && name !== PERSONALIZED_HERO));
-  const names = [PERSONALIZED_HERO, ...optional];
+      && PAGE_BLOCKS.includes(name) && !['hero', 'recommended-learning'].includes(name)
+      && !DEFAULT_BLOCKS.includes(name)));
+  requirePage(hasFields(response.layoutPlan, ['schemaVersion', 'blocks'])
+    && response.layoutPlan.schemaVersion === 1 && Array.isArray(response.layoutPlan.blocks));
+  const names = response.layoutPlan.blocks;
+  requirePage(Reflect.ownKeys(names).length === names.length + 1
+    && names[0] === PERSONALIZED_HERO
+    && [...names].every((name, index) => Object.hasOwn(names, index) && PAGE_BLOCKS.includes(name))
+    && DEFAULT_BLOCKS.every((name) => names.filter((value) => value === name).length === 1));
+  const selected = names.filter((name) => !DEFAULT_BLOCKS.includes(name));
+  requirePage(selected.length === optional.length
+    && selected.every((name, index) => name === optional[index]));
   const count = response.sections.length + response.omittedSections.length;
-  requirePage(count === names.length && count <= 6);
+  requirePage(count === names.length && count <= DEFAULT_BLOCKS.length + 5);
   const indexes = new Set();
   [[response.sections, false], [response.omittedSections, true]].forEach(([items, omitted]) => {
     requirePage(Reflect.ownKeys(items).length === items.length + 1
@@ -85,7 +110,7 @@ export function validateMockLearnerPage(response) {
       previous = item.planIndex;
       indexes.add(item.planIndex);
       if (omitted) {
-        requirePage(item.planIndex !== 0 && ['empty', 'blocked'].includes(item.status)
+        requirePage(!DEFAULT_BLOCKS.includes(item.block) && ['empty', 'blocked'].includes(item.status)
           && typeof item.reason === 'string' && /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(item.reason));
         requirePage(item.status !== 'empty'
           || (item.block === 'cards' && item.reason === 'no_learner_activity')
@@ -96,12 +121,52 @@ export function validateMockLearnerPage(response) {
     });
   });
   requirePage(indexes.size === count && response.sections[0]?.planIndex === 0
-    && response.sections[0].block === PERSONALIZED_HERO);
+    && response.sections[0]?.block === PERSONALIZED_HERO
+    && DEFAULT_BLOCKS.every((name) => (
+      response.sections.filter((section) => section.block === name).length === 1
+    )));
   return response;
 }
 
-export async function requestMockLearnerPage(learnerId, { signal, fetchImpl = fetch } = {}) {
-  requirePage(DEMO_LEARNERS.some(({ id }) => id === learnerId), 'Unknown synthetic demo learner.');
+export function validateAiContentPage(response) {
+  requirePage(hasFields(response, ['schemaVersion', 'mode', 'demoOnly', 'role', 'roleStatus', 'page', 'recommendations', 'continuation'])
+    && response.schemaVersion === 5 && response.mode === 'synthetic-ai-content' && response.demoOnly === true
+    && ['business-user', 'developer', 'administrator', 'business-leader'].includes(response.role)
+    && ['resolved', 'missing', 'ambiguous'].includes(response.roleStatus)
+    && (response.roleStatus === 'resolved' || response.role === 'business-user'));
+  validateMockLearnerPage(response.page);
+  requirePage(Array.isArray(response.recommendations) && response.recommendations.length <= 6);
+  const ids = new Set();
+  response.recommendations.forEach((item) => {
+    requirePage(hasFields(item, ['loId', 'explanation']) && /^course:[A-Za-z0-9_-]+$/.test(item.loId)
+      && !ids.has(item.loId) && hasFields(item.explanation, ['text', 'evidence'])
+      && typeof item.explanation.text === 'string' && item.explanation.text.length > 0
+      && item.explanation.text.length <= 200 && !/[<>]|https?:|www\./i.test(item.explanation.text)
+      && [...item.explanation.text].every((char) => char.charCodeAt(0) >= 32)
+      && Array.isArray(item.explanation.evidence) && item.explanation.evidence.length >= 1
+      && item.explanation.evidence.length <= 3);
+    ids.add(item.loId);
+    item.explanation.evidence.forEach((evidence) => {
+      const evidenceKinds = ['catalog', 'profile:interest', 'profile:learning-interest',
+        'profile:industry-interest', 'profile:product-preference'];
+      requirePage(hasFields(evidence, ['kind', 'text']) && evidenceKinds.includes(evidence.kind)
+        && typeof evidence.text === 'string' && evidence.text.length > 0 && evidence.text.length <= 2000);
+    });
+  });
+  const { continuation } = response;
+  requirePage(hasFields(continuation, ['order', 'highlight']) && Array.isArray(continuation.order)
+    && continuation.order.length <= 20
+    && new Set(continuation.order).size === continuation.order.length
+    && continuation.order.every((id) => typeof id === 'string' && /^course:[A-Za-z0-9_-]+$/.test(id))
+    && (continuation.order.length
+      ? continuation.order.includes(continuation.highlight) : continuation.highlight === null));
+  return response;
+}
+
+export async function requestMockLearnerPage(learnerId, { signal, fetchImpl = fetch, mode } = {}) {
+  requirePage((mode === 'synthetic-ai-content' ? ROLE_DEMO_LEARNERS : DEMO_LEARNERS)
+    .some(({ id }) => id === learnerId), 'Unknown learner.');
+  requirePage(mode === undefined || mode === 'synthetic-ai-content', 'Unknown page mode.');
   let response;
   let origin;
   try {
@@ -116,13 +181,14 @@ export async function requestMockLearnerPage(learnerId, { signal, fetchImpl = fe
       body: JSON.stringify({
         query: DEFAULT_FOR_YOU_QUERY,
         pageContextHistory: pageContext.getHistory(learnerId),
+        ...(mode ? { mode } : {}),
       }),
       cache: 'no-store',
       signal,
     });
   } catch (error) {
     if (signal?.aborted || error.name === 'AbortError') throw error;
-    throw new MockLearnerPageError('Unable to reach the local page service. Start the mock backend and retry.');
+    throw new MockLearnerPageError('Unable to reach the local page service. Start the backend and retry.');
   }
   let data;
   try {
@@ -132,15 +198,15 @@ export async function requestMockLearnerPage(learnerId, { signal, fetchImpl = fe
   }
   if (!response.ok) {
     const messages = {
-      400: 'The synthetic learner request is invalid.',
-      404: 'That synthetic learner is not available.',
+      400: 'The learner request is invalid.',
+      404: 'That learner is not available.',
       429: 'The page planner is rate limited. Try again shortly.',
       502: 'The page planner could not produce a valid page. Try again.',
       503: 'The local page service is unavailable. Check backend data and Gemini configuration.',
     };
-    throw new MockLearnerPageError(messages[response.status] || 'Unable to generate the synthetic page. Please retry.');
+    throw new MockLearnerPageError(messages[response.status] || 'Unable to generate the page. Please retry.');
   }
-  return validateMockLearnerPage(data);
+  return mode === 'synthetic-ai-content' ? validateAiContentPage(data) : validateMockLearnerPage(data);
 }
 
 function elementChildren(node, tag, count) {
@@ -348,13 +414,25 @@ function parseEdsSection(section, doc, validateOutline) {
   requirePage(block.tagName === 'DIV' && block.getAttribute('class') === section.block);
   const rows = elementChildren(block, 'DIV');
   const personalizedHero = section.block === PERSONALIZED_HERO;
-  const learning = LEARNING_BLOCKS.includes(section.block) || personalizedHero;
+  const suggestedCohorts = section.block === SUGGESTED_COHORTS;
+  const collection = COLLECTION_BLOCKS.includes(section.block);
+  const learning = LEARNING_BLOCKS.includes(section.block)
+    || personalizedHero || suggestedCohorts || collection;
   if (outline) {
     requirePage(rawSection.attributes.length === 0);
     validateOutline(block, { raw: true });
   } else if (learning) {
     requirePage(rawSection.attributes.length === 0);
-    if (personalizedHero) validateRawPersonalizedHero(block, doc);
+    if (suggestedCohorts || collection) {
+      validateNewTree(block, block, section.block, doc);
+      try {
+        if (collection) readLearningCollection(block, doc);
+        else readSuggestedCohorts(block);
+      } catch (error) {
+        if (!(error instanceof LearningContentError)) throw error;
+        throw new MockLearnerPageError('The local page service returned an invalid default collection.');
+      }
+    } else if (personalizedHero) validateRawPersonalizedHero(block, doc);
     else validateRawLearningBlock(block, section.block, doc);
   } else if (section.block === 'cards') {
     requirePage(rows.length > 0);

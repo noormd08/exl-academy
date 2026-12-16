@@ -38,6 +38,455 @@ import * as pocModule34 from '../scripts/detail-pages.js';
 import * as pocModule35 from '../blocks/cohort-detail/cohort-detail.js';
 import * as pocModule36 from '../blocks/course-detail/course-detail.js';
 import * as pocModule37 from '../scripts/api-config.js';
+import { GuideRetryableError } from '../scripts/guide-stream.js';
+import {
+  readSuggestedCohorts, COHORT_HEADING, COHORT_NOTICE, COHORT_LABELS, DEFAULT_BLOCKS,
+  COLLECTION_HEADINGS, COLLECTION_NOTICES, COLLECTION_LABELS, COLLECTION_BLOCKS,
+  RECOMMENDED_LEARNINGS, PERSONALIZED_PATHS, readLearningCollection,
+} from '../scripts/default-blocks.js';
+import decorateSuggestedCohorts, { dispose as disposeSuggestedCohorts } from '../blocks/suggested-cohorts/suggested-cohorts.js';
+import decorateCollection, {
+  dispose as disposeCollection, verifyLearningCollection,
+} from '../scripts/learning-collections.js';
+
+describePocSuite('display-copy cleanup', () => {
+  const { test } = pocModule2;
+  const assert = pocModule0;
+  test('removes disclosure terms without corrupting ordinary words or machine identifiers', () => {
+    assert.equal(
+      pocModule21.cleanDisplayCopy('Demo: Synthetic demo profiles and simulated activities.'),
+      'Profiles and activities.',
+    );
+    assert.equal(
+      pocModule21.cleanDisplayCopy('Demonstrates the demo flow with fictional profiles.'),
+      'Demonstrates the flow with profiles.',
+    );
+    assert.equal(pocModule21.cleanDisplayCopy('course:demo-v2-web-js-functions'), 'course:demo-v2-web-js-functions');
+    assert.equal(pocModule21.cleanDisplayCopy('DEMO_USER_012'), 'DEMO_USER_012');
+  });
+});
+
+describePocSuite('suggested-cohorts.test.mjs', () => {
+  const { test } = pocModule2;
+  const assert = pocModule0;
+  const { createDocument } = pocModule7;
+  function fixture(items = [{
+    id: '168935', title: 'Product design cohort', description: 'Four weeks', category: 'AEM', duration: '4 weeks', status: 'UPCOMING',
+  }]) {
+    const doc = createDocument();
+    doc.defaultView = {
+      addEventListener() {},
+      removeEventListener() {},
+      matchMedia: () => ({ matches: false }),
+    };
+    const block = doc.createElement('div');
+    const node = (tag, value) => {
+      const element = doc.createElement(tag);
+      element.textContent = value;
+      return element;
+    };
+    const intro = doc.createElement('div');
+    const heading = doc.createElement('div');
+    heading.append(node('h2', COHORT_HEADING), node('p', COHORT_NOTICE));
+    intro.append(heading);
+    block.append(intro);
+    items.forEach((item) => {
+      const row = doc.createElement('div');
+      const body = doc.createElement('div');
+      body.append(node('h3', item.title), node('p', item.description));
+      const facts = doc.createElement('div');
+      Object.entries(COHORT_LABELS).forEach(([field, label]) => {
+        const paragraph = doc.createElement('p');
+        paragraph.append(node('strong', `${label}:`), ` ${item[field]}`);
+        facts.append(paragraph);
+      });
+      const action = doc.createElement('div');
+      const link = node('a', 'View cohort');
+      link.setAttribute('href', `/cohort/${item.id}`);
+      const paragraph = doc.createElement('p');
+      paragraph.append(link);
+      action.append(paragraph);
+      row.append(body, facts, action);
+      block.append(row);
+    });
+    return { block, doc };
+  }
+
+  test('reads named facts as strings and preserves exact source-only detail links', () => {
+    const { block } = fixture();
+    assert.deepEqual(readSuggestedCohorts(block).items.map((item) => [item.id, item.status]), [['168935', 'UPCOMING']]);
+    decorateSuggestedCohorts(block);
+    assert.equal(block.querySelectorAll('li').length, 1);
+    assert.equal(block.querySelector('a').getAttribute('href'), '/cohort/168935');
+    assert.equal(block.querySelectorAll('img,progress,input').length, 0);
+    assert.equal(block.querySelector('.suggested-cohorts-media').getAttribute('aria-hidden'), 'true');
+    assert.equal(
+      block.querySelector('a').getAttribute('aria-describedby'),
+      block.querySelector('.suggested-cohorts-description').id,
+    );
+    assert.equal(block.querySelector('.suggested-cohorts-description').textContent, 'Four weeks');
+    assert.equal(block.querySelector('.suggested-cohorts-status').textContent, 'Upcoming');
+    assert.equal(block.querySelector('h3').textContent, 'Product design cohort');
+    assert.equal(block.querySelector('h2').textContent, COHORT_HEADING);
+    assert.doesNotMatch(block.textContent, /synthetic|demo/i);
+  });
+
+  test('accepts the backend cohort notice and rejects a different notice', () => {
+    const { block } = fixture();
+    const notice = block.children[0].querySelector('p');
+    notice.textContent = 'Catalog suggestions, not learner enrollments.';
+    assert.doesNotThrow(() => readSuggestedCohorts(block));
+    notice.textContent = 'Learner enrollments.';
+    assert.throws(() => readSuggestedCohorts(block));
+  });
+
+  test('rejects duplicate IDs, tampered destinations, malformed facts and stray text', () => {
+    const item = readSuggestedCohorts(fixture().block).items[0];
+    assert.throws(() => readSuggestedCohorts(fixture([item, item]).block));
+    const badLink = fixture().block;
+    badLink.querySelector('a').setAttribute('href', 'https://untrusted.example/cohort/168935');
+    assert.throws(() => readSuggestedCohorts(badLink));
+    const badStatus = fixture([{ ...item, status: 'ENROLLED' }]).block;
+    assert.throws(() => readSuggestedCohorts(badStatus));
+    const stray = fixture().block;
+    stray.append('unexpected content');
+    assert.throws(() => readSuggestedCohorts(stray));
+    const badNotice = fixture().block;
+    badNotice.children[0].querySelector('p').textContent = 'Personalized enrollments';
+    assert.throws(() => readSuggestedCohorts(badNotice));
+  });
+
+  test('empty source renders an explicit state without inventing cards or navigation', () => {
+    const { block } = fixture([]);
+    decorateSuggestedCohorts(block);
+    assert.match(block.textContent, /No cohorts are currently available/);
+    assert.equal(block.querySelectorAll('li,a').length, 0);
+    assert.equal(block.querySelector('.suggested-cohorts-navigation').hidden, true);
+    assert.equal(block.querySelector('.suggested-cohorts-filters').hidden, true);
+  });
+
+  test('completed source cohorts never appear in cards or category filters, including older responses', () => {
+    const item = readSuggestedCohorts(fixture().block).items[0];
+    const completed = {
+      ...item, id: '168936', category: 'Completed only', status: 'COMPLETED',
+    };
+    const { block } = fixture([completed, item]);
+    decorateSuggestedCohorts(block);
+    assert.deepEqual(
+      block.querySelectorAll('a').map((link) => link.getAttribute('href')),
+      ['/cohort/168935'],
+    );
+    assert.deepEqual(block.querySelector('.suggested-cohorts-filters').querySelectorAll('button')
+      .map((button) => button.textContent), ['All', 'AEM']);
+    assert.equal(block.textContent.includes('Completed only'), false);
+    const onlyCompleted = fixture([completed]).block;
+    decorateSuggestedCohorts(onlyCompleted);
+    assert.equal(onlyCompleted.querySelectorAll('li,a').length, 0);
+    assert.equal(onlyCompleted.querySelector('.suggested-cohorts-filters').hidden, true);
+    assert.match(onlyCompleted.textContent, /No cohorts are currently available/);
+  });
+
+  test('category chips filter only matching source cards, reset scrolling and restore source order', () => {
+    const item = readSuggestedCohorts(fixture().block).items[0];
+    const { block } = fixture([
+      item,
+      {
+        ...item, id: '168936', title: 'Analytics cohort', category: 'Analytics',
+      },
+      { ...item, id: '168937', title: 'Second AEM cohort' },
+    ]);
+    decorateSuggestedCohorts(block);
+    const filters = block.querySelector('.suggested-cohorts-filters').querySelectorAll('button');
+    assert.deepEqual(filters.map((button) => button.textContent), ['All', 'AEM', 'Analytics']);
+    const list = block.querySelector('ul');
+    list.clientWidth = 300;
+    list.scrollLeft = 600;
+    Object.defineProperty(list, 'scrollWidth', {
+      get: () => list.children.filter((card) => !card.hidden).length * 300,
+    });
+    let reset;
+    list.scrollTo = (options) => { reset = options; list.scrollLeft = options.left; };
+    const visibleIds = () => list.children.filter((card) => !card.hidden)
+      .map((card) => card.querySelector('a').getAttribute('href'));
+    filters[2].dispatch('click');
+    assert.deepEqual(visibleIds(), ['/cohort/168936']);
+    assert.deepEqual(reset, { left: 0, behavior: 'instant' });
+    assert.deepEqual(
+      filters.map((button) => button.getAttribute('aria-pressed')),
+      ['false', 'false', 'true'],
+    );
+    const navigation = block.querySelector('.suggested-cohorts-navigation').querySelectorAll('button');
+    assert.equal(navigation.every((button) => button.getAttribute('aria-disabled') === 'true'), true);
+    filters[1].dispatch('click');
+    assert.deepEqual(visibleIds(), ['/cohort/168935', '/cohort/168937']);
+    assert.equal(navigation[1].getAttribute('aria-disabled'), 'false');
+    filters[0].dispatch('click');
+    assert.deepEqual(visibleIds(), ['/cohort/168935', '/cohort/168936', '/cohort/168937']);
+    assert.equal(list.children.length, 3);
+  });
+
+  test('arrows reflect scroll bounds, respect reduced motion and dispose listeners/observer', () => {
+    const { block, doc } = fixture();
+    const callbacks = new Map();
+    let disconnected = false;
+    doc.defaultView = {
+      matchMedia: () => ({ matches: true }),
+      addEventListener: (name, callback) => callbacks.set(name, callback),
+      removeEventListener: (name) => callbacks.delete(name),
+      ResizeObserver: class {
+        observe(target) { this.target = target; }
+
+        disconnect() { this.target = null; disconnected = true; }
+      },
+    };
+    decorateSuggestedCohorts(block);
+    const list = block.querySelector('ul');
+    const [previous, next] = block.querySelector('.suggested-cohorts-navigation').querySelectorAll('button');
+    list.clientWidth = 300;
+    list.scrollWidth = 900;
+    list.scrollLeft = 0;
+    list.removeEventListener = (name) => list.listeners.delete(name);
+    let movement;
+    list.scrollBy = (value) => { movement = value; };
+    callbacks.get('resize')();
+    assert.equal(previous.getAttribute('aria-disabled'), 'true');
+    assert.equal(next.getAttribute('aria-disabled'), 'false');
+    next.dispatch('click');
+    assert.deepEqual(movement, { left: 300, behavior: 'instant' });
+    list.scrollLeft = 600;
+    list.dispatch('scroll');
+    assert.equal(next.getAttribute('aria-disabled'), 'true');
+    assert.equal(previous.getAttribute('aria-disabled'), 'false');
+    previous.dispatch('click');
+    assert.equal(movement.left, -300);
+    assert.equal(list.tabIndex, 0);
+    disposeSuggestedCohorts(block);
+    assert.equal(callbacks.size, 0);
+    assert.equal(list.listeners.size, 0);
+    assert.equal(disconnected, true);
+  });
+});
+
+describePocSuite('default learning collection carousels', () => {
+  const { test } = pocModule2;
+  const assert = pocModule0.default;
+  const { createDocument } = pocModule7;
+  const course = {
+    kind: 'course',
+    loId: 'course:demo-v2-content-platforms-aem-authoring',
+    title: 'Synthetic catalog course',
+    durationMinutes: 45,
+    action: { href: '/course/270001', label: 'View course' },
+  };
+  const program = {
+    kind: 'learningProgram',
+    loId: 'learningProgram:demo-v2-web',
+    title: 'Synthetic enrolled program',
+    description: 'Existing catalog description.',
+    durationMinutes: 120,
+    state: 'ENROLLED',
+    progressPercent: 0,
+  };
+
+  function fixtureCell(doc, build) {
+    const cell = doc.createElement('div');
+    build(cell);
+    return cell;
+  }
+
+  function fixture(name, items) {
+    const doc = createDocument();
+    const createElement = doc.createElement.bind(doc);
+    doc.createElement = (tag) => {
+      const element = createElement(tag);
+      element.removeEventListener = (event) => element.listeners.delete(event);
+      return element;
+    };
+    doc.defaultView = {
+      matchMedia: () => ({ matches: true }),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    const block = doc.createElement('div');
+    block.classList.add(name);
+    const intro = doc.createElement('div');
+    intro.append(fixtureCell(doc, (cell) => {
+      const heading = doc.createElement('h2');
+      heading.textContent = COLLECTION_HEADINGS[name];
+      const notice = doc.createElement('p');
+      notice.textContent = COLLECTION_NOTICES[name];
+      cell.append(heading, notice);
+    }));
+    block.append(intro);
+    items.forEach((item) => {
+      const row = doc.createElement('div');
+      row.append(fixtureCell(doc, (cell) => {
+        const title = doc.createElement('h3');
+        title.textContent = item.title;
+        cell.append(title);
+        if (item.description !== undefined) {
+          const description = doc.createElement('p');
+          description.textContent = item.description;
+          cell.append(description);
+        }
+      }));
+      row.append(fixtureCell(doc, (cell) => {
+        Object.entries(COLLECTION_LABELS).forEach(([key, label]) => {
+          if (!Object.hasOwn(item, key)) return;
+          const fact = doc.createElement('p');
+          const strong = doc.createElement('strong');
+          strong.textContent = `${label}:`;
+          fact.append(strong, doc.createTextNode(` ${item[key]}`));
+          cell.append(fact);
+        });
+      }));
+      row.append(fixtureCell(doc, (cell) => {
+        if (!item.action) return;
+        const link = doc.createElement('a');
+        link.textContent = item.action.label;
+        link.setAttribute('href', item.action.href);
+        cell.append(link);
+      }));
+      block.append(row);
+    });
+    return { block, doc };
+  }
+
+  test('recommendations preserve source fields and verified links without enrollment or fake controls', () => {
+    const { block } = fixture(RECOMMENDED_LEARNINGS, [course]);
+    const [item] = readLearningCollection(block).items;
+    assert.deepEqual({
+      ...item, action: { href: item.action.href, label: item.action.label },
+    }, course);
+    assert.equal(item.action.anchor.getAttribute('href'), course.action.href);
+    decorateCollection(block);
+    assert.equal(verifyLearningCollection(block), true);
+    assert.equal(block.querySelector('h2').textContent, 'Recommended Learnings');
+    assert.equal(block.querySelector('a').getAttribute('href'), course.action.href);
+    assert.equal(block.querySelector('progress'), null);
+    assert.equal(block.querySelector('details'), null);
+    assert.equal(block.querySelectorAll('button').length, 2);
+    assert.equal(block.textContent.includes('45 min'), true);
+    assert.equal(block.textContent.includes('not enrollments'), false);
+    disposeCollection(block);
+  });
+
+  test('accepts the backend collection notices and rejects a different notice', () => {
+    [
+      [RECOMMENDED_LEARNINGS, course, 'Catalog suggestions based on available profile or browsing signals; not enrollments.'],
+      [PERSONALIZED_PATHS, program, 'Existing program enrollments; not live ALM or separately authored custom learning paths.'],
+    ].forEach(([name, item, expected]) => {
+      const { block } = fixture(name, [item]);
+      const notice = block.children[0].querySelector('p');
+      notice.textContent = expected;
+      assert.doesNotThrow(() => readLearningCollection(block));
+      notice.textContent = 'Learner enrollments.';
+      assert.throws(() => readLearningCollection(block));
+    });
+  });
+
+  test('path cards retain exact active-program progress and source descriptions without invented routes', () => {
+    const started = {
+      ...program, loId: 'learningProgram:demo-v2-content-platforms', state: 'STARTED', progressPercent: 37.5,
+    };
+    const { block } = fixture(PERSONALIZED_PATHS, [program, started]);
+    assert.deepEqual(readLearningCollection(block).items, [program, started]);
+    decorateCollection(block);
+    assert.equal(verifyLearningCollection(block), true);
+    assert.deepEqual(block.querySelectorAll('progress').map((bar) => bar.getAttribute('value')), ['0', '37.5']);
+    assert.equal(block.textContent.includes('Enrolled'), true);
+    assert.equal(block.textContent.includes('In progress'), true);
+    assert.equal(block.querySelectorAll('details').length, 2);
+    assert.equal(block.querySelectorAll('a').length, 0);
+    disposeCollection(block);
+  });
+
+  test('inert-template course links resolve against the active page document during staging', () => {
+    const { block, doc } = fixture(RECOMMENDED_LEARNINGS, [course]);
+    doc.baseURI = 'about:blank';
+    const activeDocument = createDocument();
+    assert.throws(() => readLearningCollection(block));
+    const [item] = readLearningCollection(block, activeDocument).items;
+    assert.equal(item.action.href, course.action.href);
+    assert.equal(item.action.label, course.action.label);
+  });
+
+  test('both default headings remain visible with honest empty states and no generated cards', () => {
+    COLLECTION_BLOCKS.forEach((name) => {
+      const { block } = fixture(name, []);
+      decorateCollection(block);
+      assert.equal(verifyLearningCollection(block), true);
+      assert.equal(block.querySelector('h2').textContent, COLLECTION_HEADINGS[name]);
+      assert.equal(block.querySelector('ul'), null);
+      assert.equal(block.querySelector('.learning-collection-navigation'), null);
+      assert.equal(block.querySelectorAll('button').length, 0);
+      assert.equal(block.querySelector('.learning-collection-empty').textContent.startsWith('No '), true);
+      disposeCollection(block);
+    });
+  });
+
+  test('carousel boundaries, reduced motion and disposal are independent between sections', () => {
+    const first = fixture(RECOMMENDED_LEARNINGS, [course]);
+    const second = fixture(PERSONALIZED_PATHS, [program]);
+    const callbacks = new Map();
+    let disconnected = false;
+    first.doc.defaultView.addEventListener = (name, callback) => callbacks.set(name, callback);
+    first.doc.defaultView.removeEventListener = (name) => callbacks.delete(name);
+    first.doc.defaultView.ResizeObserver = class {
+      observe(target) { this.target = target; }
+
+      disconnect() { this.target = null; disconnected = true; }
+    };
+    decorateCollection(first.block);
+    decorateCollection(second.block);
+    const list = first.block.querySelector('ul');
+    const other = second.block.querySelector('ul');
+    assert.notEqual(list.id, other.id);
+    list.clientWidth = 300;
+    list.scrollWidth = 900;
+    list.scrollLeft = 0;
+    list.removeEventListener = (name) => list.listeners.delete(name);
+    let movement;
+    list.scrollBy = (value) => { movement = value; };
+    const [previous, next] = first.block.querySelectorAll('button');
+    callbacks.get('resize')();
+    assert.equal(previous.getAttribute('aria-disabled'), 'true');
+    assert.equal(next.getAttribute('aria-disabled'), 'false');
+    next.dispatch('click');
+    assert.deepEqual(movement, { left: 300, behavior: 'instant' });
+    list.scrollLeft = 600;
+    list.dispatch('scroll');
+    assert.equal(next.getAttribute('aria-disabled'), 'true');
+    assert.equal(previous.getAttribute('aria-disabled'), 'false');
+    previous.dispatch('click');
+    assert.deepEqual(movement, { left: -300, behavior: 'instant' });
+    assert.notEqual(other.scrollLeft, 600);
+    disposeCollection(first.block);
+    assert.equal(callbacks.size, 0);
+    assert.equal(list.listeners.size, 0);
+    assert.equal(disconnected, true);
+    assert.equal(verifyLearningCollection(second.block), true);
+    disposeCollection(second.block);
+  });
+
+  [
+    ['duplicate references', RECOMMENDED_LEARNINGS, [course, course]],
+    ['recommendation progress', RECOMMENDED_LEARNINGS, [{ ...course, state: 'ENROLLED', progressPercent: 0 }]],
+    ['mismatched type prefix', PERSONALIZED_PATHS, [{ ...program, loId: course.loId }]],
+    ['completed path', PERSONALIZED_PATHS, [{ ...program, state: 'COMPLETED', progressPercent: 100 }]],
+    ['false enrolled progress', PERSONALIZED_PATHS, [{ ...program, progressPercent: 1 }]],
+    ['nonfinite progress', PERSONALIZED_PATHS, [{ ...program, state: 'STARTED', progressPercent: Infinity }]],
+    ['invented program URL', PERSONALIZED_PATHS, [{ ...program, action: { href: '/program/123456', label: 'View program' } }]],
+    ['unsafe course URL', RECOMMENDED_LEARNINGS, [{ ...course, action: { href: 'https://external.test', label: 'View course' } }]],
+  ].forEach(([label, name, items]) => {
+    test(`rejects ${label} before decorating`, () => {
+      const { block } = fixture(name, items);
+      assert.throws(() => readLearningCollection(block));
+      assert.throws(() => decorateCollection(block));
+      assert.equal(block.dataset.collectionReady, undefined);
+    });
+  });
+});
 
 describePocSuite('page-context.test.mjs', () => {
   const { test, mock } = pocModule2;
@@ -47,7 +496,7 @@ describePocSuite('page-context.test.mjs', () => {
   } = pocModule33;
   const id1 = 'DEMO_USER_001';
   const id2 = 'DEMO_USER_002';
-  const paths = ['/for-you', '/learning-blocks', '/course-outline-preview'];
+  const paths = ['/course/270001', '/learning-blocks', '/course-outline-preview'];
   const time = Date.now();
 
   function storage() {
@@ -106,6 +555,51 @@ describePocSuite('page-context.test.mjs', () => {
     assert.deepEqual(restored.getHistory(id2).pages, []);
   });
 
+  test('excludes Your Learning arrivals and returns while preserving detail visits', () => {
+    const current = manager(storage());
+    current.selectLearner(id1);
+    visit(current, '/for-you');
+    assert.deepEqual(current.getHistory(id1).pages, []);
+    visit(current, '/course/270001');
+    current.enrichPage('/course/270001', 'Demo: AEM Authoring Concepts and Content Structure');
+    const before = current.getHistory(id1).pages;
+    visit(current, '/for-you');
+    visit(current, '/for-you');
+    assert.deepEqual(current.getHistory(id1).pages, before);
+    visit(current, '/cohort/168935');
+    assert.deepEqual(current.getHistory(id1).pages.map((page) => page.path), [
+      '/course/270001', '/cohort/168935',
+    ]);
+  });
+
+  test('migrates existing hub entries from every learner without losing detail metadata', () => {
+    const store = storage();
+    const original = manager(store);
+    original.selectLearner(id1);
+    visit(original, '/course/270001');
+    original.enrichPage('/course/270001', 'Demo: AEM Authoring Concepts and Content Structure');
+    const detail = original.getHistory(id1).pages[0];
+    const hub = {
+      path: '/for-you',
+      pageType: 'my-hub',
+      visitedAt: new Date(time).toISOString(),
+      source: 'browser-observed',
+    };
+    const state = JSON.parse(store.getItem(PAGE_CONTEXT_KEY));
+    state.currentPath = '/for-you';
+    state.histories[id1] = [hub, detail, hub];
+    state.histories[id2] = [hub];
+    store.setItem(PAGE_CONTEXT_KEY, JSON.stringify(state));
+    const restored = manager(store);
+    assert.deepEqual(restored.getHistory(id1).pages, [detail]);
+    const persisted = JSON.parse(store.getItem(PAGE_CONTEXT_KEY));
+    assert.equal(persisted.activeLearnerId, id1);
+    assert.equal(persisted.currentPath, null);
+    assert.deepEqual(persisted.histories, { [id1]: [detail], [id2]: [] });
+    restored.selectLearner(id2);
+    assert.deepEqual(restored.getHistory(id2).pages, []);
+  });
+
   test('handles invalid and unavailable storage without attributing old history', () => {
     const warning = mock.method(console, 'warn', () => {});
     try {
@@ -139,8 +633,8 @@ describePocSuite('page-context.test.mjs', () => {
     recordCurrentPage(view, doc, current);
     view.location = new URL('https://outside.example/learning-blocks');
     recordCurrentPage(view, doc, current);
-    assert.deepEqual(current.getHistory(id1).pages.map((page) => page.path), [paths[0], paths[1]]);
-    assert.equal(current.getHistory(id1).pages[1].title, 'New learning blocks');
+    assert.deepEqual(current.getHistory(id1).pages.map((page) => page.path), [paths[1]]);
+    assert.equal(current.getHistory(id1).pages[0].title, 'New learning blocks');
     assert.doesNotMatch(JSON.stringify(current.getHistory(id1)), /private|168935/);
   });
 
@@ -160,7 +654,7 @@ describePocSuite('page-context.test.mjs', () => {
     view.location = new URL('http://localhost:3000/for-you');
     handlers.popstate();
     assert.deepEqual(current.getHistory(id1).pages.map((page) => page.path), [
-      paths[0], paths[1], paths[0],
+      paths[1],
     ]);
   });
 
@@ -182,7 +676,7 @@ describePocSuite('page-context.test.mjs', () => {
     assert.deepEqual(oldPage.getHistory(id1).pages, []);
     assert.deepEqual(oldPage.getHistory(id2).pages.map((page) => page.path), [paths[1], paths[2]]);
     oldPage.selectLearner(id1);
-    assert.deepEqual(oldPage.getHistory(id1).pages.map((page) => page.path), [paths[0]]);
+    assert.deepEqual(oldPage.getHistory(id1).pages, []);
   });
 
   test('a failed storage write discards stale persisted scope and retains only in-memory state', () => {
@@ -234,15 +728,19 @@ describePocSuite('page-context.test.mjs', () => {
           return {
             ok: true,
             json: async () => ({
-              schemaVersion: 2,
+              schemaVersion: 4,
               demoOnly: true,
               source: 'synthetic-demo',
+              defaultPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS] },
               optionalPlan: { schemaVersion: 1, blocks: [] },
+              layoutPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS] },
               sections: [{
                 planIndex: 0,
                 block: 'personalized-hero-carousel',
                 html: 'controlled',
-              }],
+              }, ...DEFAULT_BLOCKS.slice(1).map((block, index) => ({
+                planIndex: index + 1, block, html: 'controlled defaults',
+              }))],
               omittedSections: [],
             }),
           };
@@ -359,15 +857,17 @@ describePocSuite('course-outline.test.mjs', () => {
       const block = await raw(index);
       assert.equal(readCourseOutline(block).status, expected[index]);
     }
-    assert.equal(PAGE_BLOCKS.length, 12);
+    assert.equal(PAGE_BLOCKS.length, 15);
     assert.equal(PAGE_BLOCKS.includes(COURSE_OUTLINE), false);
     const liveSection = { block: COURSE_OUTLINE, html: examples[0].html };
     assert.throws(() => parseMockEdsSection(liveSection, environment().doc));
     assert.throws(() => validateMockLearnerPage({
-      schemaVersion: 2,
+      schemaVersion: 4,
       demoOnly: true,
       source: 'synthetic-demo',
+      defaultPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS] },
       optionalPlan: { schemaVersion: 1, blocks: [COURSE_OUTLINE] },
+      layoutPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS, COURSE_OUTLINE] },
       sections: [],
       omittedSections: [],
     }));
@@ -456,11 +956,14 @@ describePocSuite('course-outline.test.mjs', () => {
     decorate(block);
     assert.equal(verifyCourseOutline(block), true);
     assert.equal(block.querySelector('h2').textContent, data.heading);
-    assert.equal(block.querySelector('.course-outline-curriculum-title').textContent, data.curriculum.title);
+    assert.equal(
+      block.querySelector('.course-outline-curriculum-title').textContent,
+      pocModule21.cleanDisplayCopy(data.curriculum.title),
+    );
     assert.deepEqual(
       block.querySelectorAll('h4').map((node) => node.textContent),
       data.curriculum.sections.flatMap((record) => (
-        (record.lessons || []).map((child) => child.title)
+        (record.lessons || []).map((child) => pocModule21.cleanDisplayCopy(child.title))
       )),
     );
     const buttons = block.querySelectorAll('.course-outline-toggle');
@@ -821,7 +1324,6 @@ describePocSuite('learning-block-assets.test.mjs', () => {
   const { rawBlock } = pocModule7;
   const { snapshot } = pocModule7;
   const { validRecords } = pocModule11;
-  const { PERSONALIZED_HERO } = pocModule12;
   /* eslint-env node */
 
   afterEach(() => mock.restoreAll());
@@ -982,17 +1484,23 @@ describePocSuite('learning-block-assets.test.mjs', () => {
 
   LEARNING_BLOCKS.forEach((name) => {
     test(`the API validates ${name} metadata but still rejects malformed raw content`, () => {
-      assert.doesNotThrow(() => validateMockLearnerPage({
-        schemaVersion: 2,
+      const validateEnvelope = () => validateMockLearnerPage({
+        schemaVersion: 4,
         demoOnly: true,
         source: 'synthetic-demo',
+        defaultPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS] },
         optionalPlan: { schemaVersion: 1, blocks: [name] },
+        layoutPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS, name] },
         sections: [
-          { planIndex: 0, block: PERSONALIZED_HERO, html: 'Controlled mandatory section, not parsed in this envelope test' },
-          { planIndex: 1, block: name, html: `<div><div class="${name}"></div></div>` },
+          ...DEFAULT_BLOCKS.map((block, planIndex) => ({
+            block, planIndex, html: 'Controlled default section, not parsed in this envelope test',
+          })),
+          { planIndex: DEFAULT_BLOCKS.length, block: name, html: `<div><div class="${name}"></div></div>` },
         ],
         omittedSections: [],
-      }));
+      });
+      if (name === 'recommended-learning') assert.throws(validateEnvelope);
+      else assert.doesNotThrow(validateEnvelope);
       const malformed = createDocument().createElement('div');
       malformed.className = name;
       assert.throws(() => validateRawLearningBlock(malformed, name));
@@ -1189,17 +1697,77 @@ describePocSuite('learning-blocks.test.mjs', () => {
     const progress = block.querySelector('progress');
     assert.equal(progress.getAttribute('value'), '40.125');
     assert.equal(progress.getAttribute('max'), '100');
-    assert.equal(progress.getAttribute('aria-label'), `Learning progress for ${course.title}`);
+    assert.equal(progress.getAttribute('aria-label'), 'Learning progress for React Component Composition');
     assert.match(block.textContent, /40\.125% complete/);
     const legacy = decorate('continue-learning', [validRecords('continue-learning')[1]]);
     assert.equal(legacy.querySelectorAll('.learning-meta').length, 0);
     assert.match(legacy.textContent, /In progress/);
   });
 
+  test('continue cards disclose complete source descriptions without hiding progress or supplied actions', () => {
+    const [item] = validRecords('continue-learning');
+    const block = rawBlock('continue-learning', [item]);
+    block.children[1].children[0].querySelector('p')
+      .setAttribute('data-aue-prop', 'content_description');
+    continued(block);
+    const details = block.querySelector('details');
+    assert.ok(details);
+    assert.equal(details.hasAttribute('open'), false);
+    assert.equal(details.querySelector('summary').textContent, 'Course details');
+    assert.equal(
+      details.querySelector('.learning-description').textContent,
+      'Compose reusable React interfaces with props and clear ownership of rendering responsibilities. Work through a hands-on case and review the result against explicit acceptance criteria.',
+    );
+    assert.equal(details.querySelector('p').getAttribute('data-aue-prop'), 'content_description');
+    assert.equal(details.querySelectorAll('progress,a').length, 0);
+    assert.equal(block.querySelector('progress').getAttribute('value'), String(item.progressPercent));
+    assert.equal(block.querySelector('a').getAttribute('href'), item.action.href);
+    assert.equal(block.querySelector('.continue-learning-format').textContent, item.deliveryFormat);
+    assert.equal(block.querySelector('.continue-learning-format').getAttribute('aria-hidden'), 'true');
+  });
+
+  test('continue category filters preserve source order and keep uncategorized courses under All', () => {
+    const items = [
+      { ...course, loId: 'course:technology' },
+      { ...course, loId: 'course:business', category: 'Business' },
+      { ...course, loId: 'course:uncategorized', category: undefined },
+    ];
+    const block = decorate('continue-learning', items);
+    const buttons = block.querySelector('.continue-learning-filters').querySelectorAll('button');
+    assert.deepEqual(buttons.map((button) => button.textContent), ['All', 'Technology', 'Business']);
+    const list = block.querySelector('.learning-grid');
+    const visibleIds = () => list.children.filter((card) => !card.hidden)
+      .map((card) => card.querySelector('article').dataset.loId);
+    buttons[2].dispatch('click');
+    assert.deepEqual(visibleIds(), ['course:business']);
+    assert.deepEqual(buttons.map((button) => button.getAttribute('aria-pressed')), [
+      'false', 'false', 'true',
+    ]);
+    buttons[0].dispatch('click');
+    assert.deepEqual(visibleIds(), items.map((item) => item.loId));
+    const single = decorate('continue-learning', [course]);
+    assert.deepEqual(single.querySelectorAll('button').map((button) => button.textContent), [
+      'Technology',
+    ]);
+    assert.equal(single.querySelector('button').getAttribute('aria-pressed'), 'true');
+  });
+
+  test('continue cards omit missing descriptions, categories and delivery badges without inventing controls', () => {
+    const block = decorate('continue-learning', [{
+      ...course, description: undefined, category: undefined, deliveryFormat: undefined,
+    }]);
+    assert.equal(block.dataset.learningState, 'ready');
+    assert.equal(block.querySelectorAll('details,summary,button,.continue-learning-format').length, 0);
+    assert.equal(block.querySelectorAll('progress').length, 1);
+  });
+
   test('recommendations preserve source order, exact course/program types, reason and skills only when supplied', () => {
     const items = validRecords('recommended-learning');
     const block = decorate('recommended-learning', items);
-    assert.deepEqual(block.querySelectorAll('h3').map((node) => node.textContent), items.map((item) => item.title));
+    assert.deepEqual(
+      block.querySelectorAll('h3').map((node) => node.textContent),
+      items.map((item) => pocModule21.cleanDisplayCopy(item.title)),
+    );
     assert.match(block.textContent, /Learning program/);
     assert.match(block.textContent, /Explicit contract-test selection/);
     assert.match(block.textContent, /React components/);
@@ -1218,7 +1786,7 @@ describePocSuite('learning-blocks.test.mjs', () => {
       const block = decorate('recommended-learning', [{ ...course, action: { href, label: 'View supplied learning' } }]);
       const anchor = block.querySelector('a');
       assert.equal(anchor.getAttribute('href'), href);
-      assert.equal(anchor.getAttribute('aria-label'), `View supplied learning: ${course.title}`);
+      assert.equal(anchor.getAttribute('aria-label'), 'View supplied learning: React Component Composition');
     });
   });
 
@@ -1239,9 +1807,11 @@ describePocSuite('learning-blocks.test.mjs', () => {
     const block = decorate('learning-path', [{ ...records[0], progressPercent: '17.125' }, records[4], records[1]]);
     assert.deepEqual(
       block.querySelector('ol').querySelectorAll('h3').map((node) => node.textContent),
-      [records[4].title, records[1].title],
+      [records[4].title, records[1].title].map(pocModule21.cleanDisplayCopy),
     );
     assert.equal(block.querySelector('.learning-path-summary').querySelector('progress').getAttribute('value'), '17.125');
+    assert.equal(block.querySelector('ol').getAttribute('tabindex'), '0');
+    assert.equal(block.querySelector('ol').getAttribute('aria-label'), 'Learning path steps');
     assert.doesNotMatch(block.textContent, /Locked|Supplied prerequisites/);
   });
 
@@ -1284,7 +1854,7 @@ describePocSuite('learning-blocks.test.mjs', () => {
     ['Declared skill', 'Learning interest', 'Learning target', 'Assessment-backed practice', 'Not assessed', 'Applied practice'].forEach((label) => assert.ok(block.textContent.includes(label)));
     assert.equal(block.querySelectorAll('meter').length, 1);
     assert.equal(block.querySelectorAll('progress').length, 0);
-    assert.match(block.textContent, /not an official qualification/);
+    assert.doesNotMatch(block.textContent, /official qualification/i);
     assert.equal(block.querySelector('time').getAttribute('datetime'), '2026-10-17T18:00:00.000Z');
   });
 
@@ -1295,6 +1865,21 @@ describePocSuite('learning-blocks.test.mjs', () => {
     assert.match(block.textContent, /0 \/ 100/);
     assert.match(block.textContent, /Supplied practice label/);
     assert.doesNotMatch(block.textContent, /Foundation practice|Advanced practice/);
+  });
+
+  test('skill evidence remains available in native disclosures without turning declarations into scores', () => {
+    const block = decorate('skills-development');
+    const disclosures = block.querySelectorAll('details');
+    assert.equal(disclosures.length, validRecords('skills-development').length);
+    disclosures.forEach((details) => {
+      assert.equal(details.hasAttribute('open'), false);
+      assert.equal(details.querySelector('summary').textContent, 'Evidence and related learning');
+      assert.ok(details.querySelectorAll('.learning-chip').length > 0);
+    });
+    const meter = block.querySelector('meter');
+    assert.equal(meter.parentElement.classList.contains('learning-card-body'), true);
+    assert.equal(meter.getAttribute('value'), String(validRecords('skills-development')[0].score));
+    assert.doesNotMatch(disclosures[0].textContent, /official qualification/i);
   });
 
   test('completion evidence never creates proficiency and unavailable assessments have no meter', () => {
@@ -1333,9 +1918,9 @@ describePocSuite('learning-blocks.test.mjs', () => {
     assert.equal(block.querySelectorAll('article').length, 2);
     assert.equal(block.querySelectorAll('time').length, 2);
     assert.equal(block.querySelector('time').textContent, 'Awarded Sep 12, 2026');
-    assert.match(block.textContent, /Not an official credential/);
+    assert.doesNotMatch(block.textContent, /official credential/i);
     assert.match(block.textContent, /Certificate unavailable/);
-    assert.match(block.textContent, /certificate:DEMO_USER_004:python-sequence/);
+    assert.doesNotMatch(block.textContent, /certificate:DEMO_USER_004:python-sequence/);
     assert.equal(block.querySelectorAll('a').length, 0);
     assert.doesNotMatch(block.textContent, /Download/);
   });
@@ -1359,7 +1944,8 @@ describePocSuite('learning-blocks.test.mjs', () => {
     image.dispatch('error');
     assert.equal(block.querySelectorAll('figure').length, 0);
     assert.equal(block.querySelector('article').classList.contains('learning-has-media'), false);
-    assert.match(block.textContent, /Demo: React Component Composition/);
+    assert.match(block.textContent, /React Component Composition/);
+    assert.doesNotMatch(block.textContent, /Demo/);
   });
 
   test('external image sources and missing alternatives do not produce replacement artwork', () => {
@@ -1428,7 +2014,8 @@ describePocSuite('learning-blocks.test.mjs', () => {
     const block = rawBlock('skills-development', [{ skill: 'React components', evidence: ['GOAL'], related: list }], doc);
     skills(block);
     assert.equal(block.dataset.learningState, 'ready');
-    assert.match(block.textContent, /Demo: React Component Composition/);
+    assert.match(block.textContent, /React Component Composition/);
+    assert.doesNotMatch(block.textContent, /Demo/);
     invalid('recommended-learning', [{ ...course, skills: ['React components', 'React components'] }]);
   });
 
@@ -1560,7 +2147,7 @@ describePocSuite('mock-for-you.test.mjs', () => {
       assert.equal(calls.length, 2);
       assert.equal(JSON.parse(calls[1].options.body).personaId, 'developer');
       assert.equal(JSON.parse(calls[1].options.body).query, '');
-      assert.equal(section.children[2].textContent, 'Demo learner: Developer');
+      assert.equal(section.children[2].textContent, 'Learner: Developer');
       assert.equal(section.children.some((child) => child.tag === 'form'), false);
       assert.equal(result.children[0].children[0].children[0].textContent, '<script>For you</script>');
       const card = result.children[0].children[1].children[0];
@@ -1606,19 +2193,19 @@ describePocSuite('mock-for-you.test.mjs', () => {
       await new Promise((resolve) => { setTimeout(resolve, 0); });
       const section = main.children[0];
       assert.equal(JSON.parse(calls[1].options.body).personaId, 'business');
-      assert.equal(section.children[2].textContent, 'Demo learner: Business');
+      assert.equal(section.children[2].textContent, 'Learner: Business');
 
       globalThis.window.location.search = '?mockForYou=1&persona=invalid';
       listeners.popstate();
       assert.equal(calls.length, 2);
-      assert.match(section.children[3].textContent, /Unknown demo persona/);
+      assert.match(section.children[3].textContent, /Unknown persona/);
       assert.equal(section.children[4].children.length, 0);
 
       globalThis.window.location.search = '?mockForYou=1&persona=developer';
       listeners.popstate();
       await new Promise((resolve) => { setTimeout(resolve, 0); });
       assert.equal(JSON.parse(calls[2].options.body).personaId, 'developer');
-      assert.equal(section.children[2].textContent, 'Demo learner: Developer');
+      assert.equal(section.children[2].textContent, 'Learner: Developer');
     } finally {
       globalThis.document = originalDocument;
       globalThis.fetch = originalFetch;
@@ -1728,6 +2315,17 @@ describePocSuite('mock-learner-page.test.mjs', () => {
 
     dispatch(name) { this.listeners[name]?.(); }
 
+    querySelector(selector) {
+      if (selector === '.personalized-hero-header > h1') {
+        return this.querySelectorAll('*').find((node) => node.tagName === 'H1'
+          && node.parentElement?.classList.contains('personalized-hero-header')) || null;
+      }
+      if (selector === '.continue-learning') {
+        return this.querySelectorAll('*').find((node) => node.classList.contains('continue-learning')) || null;
+      }
+      throw new Error(`Unsupported test selector: ${selector}`);
+    }
+
     querySelectorAll(selector) {
       if (selector === ':scope > div.section') return this.children.filter((child) => child.classList.contains('section'));
       if (selector === ':scope > ul > li') return this.children.flatMap((child) => (child.tagName === 'UL' ? child.children : []));
@@ -1741,13 +2339,15 @@ describePocSuite('mock-learner-page.test.mjs', () => {
 
   function responseFor(block = 'cards', html = 'synthetic section') {
     return {
-      schemaVersion: 2,
+      schemaVersion: 4,
       demoOnly: true,
       source: 'synthetic-demo',
+      defaultPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS] },
       optionalPlan: { schemaVersion: 1, blocks: [block] },
+      layoutPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS, block] },
       sections: [
-        { planIndex: 0, block: PERSONALIZED_HERO, html },
-        { planIndex: 1, block, html },
+        ...DEFAULT_BLOCKS.map((name, planIndex) => ({ planIndex, block: name, html })),
+        { planIndex: DEFAULT_BLOCKS.length, block, html },
       ],
       omittedSections: [],
     };
@@ -1767,6 +2367,12 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     const results = main.querySelectorAll('*').find((node) => node.classList.contains('mock-learner-page-results'));
     assert.ok(results);
     return results;
+  }
+
+  function pageSections(main) {
+    return [...pageResults(main).children].flatMap((node) => (
+      node.classList.contains('mock-learner-adaptive-group') ? [...node.children] : [node]
+    ));
   }
 
   function retryButton(main) {
@@ -1799,9 +2405,12 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     block.className = section.block;
     block.textContent = section.html;
     if (section.block === PERSONALIZED_HERO) {
+      const header = doc.createElement('header');
+      header.className = 'personalized-hero-header';
       const heading = doc.createElement('h1');
       heading.textContent = section.html;
-      block.append(heading);
+      header.append(heading);
+      block.append(header);
     }
     outer.append(block);
     return outer;
@@ -1833,6 +2442,169 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/for-you?learner=DEMO_USER_010')), false);
     assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/for-you?mockLearnerPage=0&learner=DEMO_USER_004')), false);
     assert.equal(isMockLearnerPageEnabled(new URL('http://localhost:3000/for-you?mockLearnerPage=1&mockForYou=1')), false);
+  });
+
+  test('streamed partial content is discarded on failure and learner change', async () => {
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012');
+    let rejectFirst;
+    let firstSignal;
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {}, dispose: () => {} }),
+      parseSection: controlledSection,
+      requestStream: async (id, { onSection, signal }) => {
+        await onSection({ block: PERSONALIZED_HERO, html: id });
+        if (id === 'DEMO_USER_012') {
+          firstSignal = signal;
+          await new Promise((resolve, reject) => { rejectFirst = reject; });
+        } else {
+          throw new Error('incomplete stream');
+        }
+      },
+    });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    assert.equal(pageResults(main).children.length, 1);
+    assert.equal(pageResults(main).children[0].children[0].className, PERSONALIZED_HERO);
+    const controls = pageControls(main);
+    const skeleton = controls.querySelectorAll('*').find((node) => node.classList.contains('mock-learner-skeleton'));
+    assert.ok(skeleton.attributes.some(({ name, value }) => name === 'aria-hidden' && value === 'true'));
+    assert.equal(controls.parentElement.children.at(-1), controls);
+    await controller.load('DEMO_USER_013');
+    assert.equal(firstSignal.aborted, true);
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(pageResults(main).children.length, 0);
+    assert.equal(retryButton(main).hidden, false);
+    assert.ok(pageControls(main).querySelectorAll('*').some((node) => node.attributes
+      .some(({ name, value }) => name === 'role' && value === 'alert')));
+    rejectFirst(new Error('old stream failed'));
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    assert.equal(pageResults(main).children.length, 0);
+  });
+
+  test('restarts a temporarily unavailable stream once after clearing partial sections', async () => {
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012');
+    let attempts = 0;
+    let waits = 0;
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {}, dispose: () => {} }),
+      parseSection: controlledSection,
+      waitForGuideRetry: async () => {
+        waits += 1;
+        assert.equal(pageResults(main).children.length, 0);
+      },
+      requestStream: async (id, { onSection }) => {
+        attempts += 1;
+        await onSection({ block: PERSONALIZED_HERO, html: `Hero ${attempts}` });
+        if (attempts === 1) {
+          await onSection({ block: 'skills-development', html: 'Old section' });
+          throw new GuideRetryableError('Invalid reference');
+        }
+        await onSection({ block: 'learning-stats', html: 'New section' });
+      },
+    });
+    await controller.ready;
+    assert.equal(attempts, 2);
+    assert.equal(waits, 1);
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(pageResults(main).children.length, 2);
+    assert.equal(pageResults(main).children[0].children[0].textContent, 'Hero 2');
+    assert.equal(pageResults(main).children[1].children[0].textContent, 'New section');
+  });
+
+  test('shows retry after two transient failures and discards both partial pages', async () => {
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012');
+    let attempts = 0;
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {}, dispose: () => {} }),
+      parseSection: controlledSection,
+      waitForGuideRetry: async () => {},
+      requestStream: async (id, { onSection }) => {
+        attempts += 1;
+        await onSection({ block: PERSONALIZED_HERO, html: 'Partial' });
+        throw new GuideRetryableError('Unavailable');
+      },
+    });
+    await controller.ready;
+    assert.equal(attempts, 2);
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.equal(pageResults(main).children.length, 0);
+    assert.equal(retryButton(main).hidden, false);
+  });
+
+  test('cancels a pending automatic retry when the learner changes', async () => {
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012');
+    let startedWaiting;
+    const waiting = new Promise((resolve) => { startedWaiting = resolve; });
+    const requests = [];
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {}, dispose: () => {} }),
+      parseSection: controlledSection,
+      waitForGuideRetry: (signal) => new Promise((resolve) => {
+        signal.addEventListener('abort', resolve, { once: true });
+        startedWaiting();
+      }),
+      requestStream: async (id, { onSection }) => {
+        requests.push(id);
+        await onSection({ block: PERSONALIZED_HERO, html: id });
+        if (id === 'DEMO_USER_012') throw new GuideRetryableError('Unavailable');
+        await onSection({ block: 'learning-stats', html: 'New learner' });
+      },
+    });
+    await waiting;
+    await controller.load('DEMO_USER_013');
+    assert.deepEqual(requests, ['DEMO_USER_012', 'DEMO_USER_013']);
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(pageResults(main).children[0].children[0].textContent, 'DEMO_USER_013');
+  });
+
+  test('stream loading skeleton is removed after the final section', async () => {
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012');
+    let finish;
+    const gate = new Promise((resolve) => { finish = resolve; });
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {}, dispose: () => {} }),
+      parseSection: controlledSection,
+      requestStream: async (id, { onSection }) => {
+        await onSection({ block: PERSONALIZED_HERO, html: 'Welcome' });
+        await gate;
+        await onSection({ block: 'skills-development', html: 'Skills development' });
+      },
+    });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    assert.equal(main.dataset.mockLearnerState, 'loading');
+    assert.ok(pageControls(main).querySelectorAll('*')
+      .some((node) => node.classList.contains('mock-learner-skeleton')));
+    finish();
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(main.querySelectorAll('*')
+      .some((node) => node.classList.contains('mock-learner-page-controls')), false);
+    assert.equal(pageResults(main).children[0].children[0].className, PERSONALIZED_HERO);
+    assert.equal(pageResults(main).children[1].children[0].textContent, 'Skills development');
+  });
+
+  test('guide stream keeps source headings and does not display generated editorial text', async () => {
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012');
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {}, dispose: () => {} }),
+      parseSection: controlledSection,
+      requestStream: async (id, { onSection }) => {
+        await onSection({ block: PERSONALIZED_HERO, html: 'Welcome' });
+        await onSection({
+          block: 'skills-development',
+          html: 'Skills development',
+          editorial: { heading: 'Generated heading', paragraphs: [{ text: 'Generated explanation' }] },
+        });
+      },
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(pageResults(main).children[1].children[0].textContent, 'Skills development');
   });
 
   test('all ten URL profiles flow through the existing API utility and reload independently', async () => {
@@ -1870,10 +2642,35 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       const body = JSON.parse(calls[0].options.body);
       assert.equal(body.query, DEFAULT_FOR_YOU_QUERY);
       assert.equal(body.pageContextHistory.schemaVersion, 1);
-      assert.deepEqual(body.pageContextHistory.pages.map((page) => page.path), ['/for-you']);
+      assert.deepEqual(body.pageContextHistory.pages, []);
       assert.equal(window.location.searchParams.get('campaign'), 'demo');
       assert.equal(window.location.hash, '#learning');
     }
+  });
+
+  test('URL-selected learner renders without a synthetic learner-switch menu', async () => {
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_001');
+    const main = document.createElement('main');
+    const calls = [];
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: async (id) => {
+        calls.push(id);
+        return responseFor('skills-development', id);
+      },
+      parseSection: controlledSection,
+    });
+    await controller.ready;
+    assert.equal(main.querySelectorAll('*')
+      .some((node) => node.classList.contains('mock-learner-demo-navigation')), false);
+    assert.equal(main.textContent.includes('Switch synthetic learner'), false);
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.equal(pageResults(main).children[0].children[0].textContent, 'DEMO_USER_001');
+    assert.deepEqual(
+      pageResults(main).children.map((node) => node.dataset.composition),
+      [...DEFAULT_BLOCKS.map(() => 'default'), 'ai-selected'],
+    );
+    assert.deepEqual(calls, ['DEMO_USER_001']);
   });
 
   test('page utility sends the generic query without learner context, with no-store and cancellation', async () => {
@@ -1905,7 +2702,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     let fetched = false;
     await assert.rejects(requestMockLearnerPage('course:1', {
       fetchImpl: async () => { fetched = true; },
-    }), /Unknown synthetic/);
+    }), /Unknown learner/);
     assert.equal(fetched, false);
   });
 
@@ -1926,19 +2723,157 @@ describePocSuite('mock-learner-page.test.mjs', () => {
   test('response validation preserves repeats/indexed optional omissions while never omitting the mandatory Hero', () => {
     const response = responseFor();
     response.optionalPlan.blocks = ['cards', 'columns', 'cards'];
-    response.sections.push({ planIndex: 3, block: 'cards', html: 'another occurrence' });
+    response.layoutPlan.blocks = [...DEFAULT_BLOCKS, ...response.optionalPlan.blocks];
+    response.sections.push({ planIndex: DEFAULT_BLOCKS.length + 2, block: 'cards', html: 'another occurrence' });
     response.omittedSections.push({
-      planIndex: 2, block: 'columns', status: 'blocked', reason: 'unavailable',
+      planIndex: DEFAULT_BLOCKS.length + 1, block: 'columns', status: 'blocked', reason: 'unavailable',
     });
     assert.equal(validateMockLearnerPage(response), response);
     response.optionalPlan.blocks = ['cards'];
-    response.sections = [response.sections[0]];
+    response.layoutPlan.blocks = [...DEFAULT_BLOCKS, 'cards'];
+    response.sections = response.sections.slice(0, DEFAULT_BLOCKS.length);
     response.omittedSections = [{
-      planIndex: 1, block: 'cards', status: 'empty', reason: 'no_learner_activity',
+      planIndex: DEFAULT_BLOCKS.length, block: 'cards', status: 'empty', reason: 'no_learner_activity',
     }];
     assert.equal(validateMockLearnerPage(response), response);
     response.sections = [];
     assert.throws(() => validateMockLearnerPage(response), MockLearnerPageError);
+  });
+
+  test('mixed default/AI layouts preserve exact visual and focus order without frontend reordering', async () => {
+    const [hero, cohorts, recommendations, paths] = DEFAULT_BLOCKS;
+    await Promise.all([
+      [hero, recommendations, 'cards', paths, 'columns', cohorts],
+      [hero, paths, 'columns', cohorts, 'cards', recommendations],
+    ].map(async (names) => {
+      const response = {
+        ...responseFor(),
+        layoutPlan: { schemaVersion: 1, blocks: names },
+        optionalPlan: {
+          schemaVersion: 1, blocks: names.filter((name) => !DEFAULT_BLOCKS.includes(name)),
+        },
+        sections: names.map((block, planIndex) => ({ block, planIndex, html: block })),
+      };
+      const main = document.createElement('main');
+      const controller = await initMockLearnerPage(main, {
+        prepareAssets: async () => ({ decorate: async () => {} }),
+        requestPage: async () => response,
+        parseSection: controlledSection,
+      });
+      await controller.ready;
+      assert.equal(main.dataset.mockLearnerState, 'ready');
+      assert.deepEqual(pageResults(main).children.map((node) => node.children[0].className), names);
+      assert.deepEqual(
+        pageResults(main).children.map((node) => node.dataset.composition),
+        names.map((name) => (DEFAULT_BLOCKS.includes(name) ? 'default' : 'ai-selected')),
+      );
+    }));
+  });
+
+  test('adjacent AI sections share adaptive runs after decoration without crossing defaults or retaining old groups', async () => {
+    const [hero, cohorts, recommendations, paths] = DEFAULT_BLOCKS;
+    const names = [hero, 'cards', 'learning-stats', paths, 'skills-development', cohorts, 'columns', 'cards', recommendations];
+    let response = {
+      ...responseFor(),
+      layoutPlan: { schemaVersion: 1, blocks: names },
+      optionalPlan: {
+        schemaVersion: 1, blocks: names.filter((name) => !DEFAULT_BLOCKS.includes(name)),
+      },
+      sections: names.map((block, planIndex) => ({ block, planIndex, html: `Source ${planIndex}` })),
+    };
+    const disposedSections = [];
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({
+        decorate: async (staging) => {
+          assert.ok([...staging.children].every((node) => node.dataset.composition));
+        },
+        dispose: (container) => {
+          disposedSections.push(container.querySelectorAll('*')
+            .filter((node) => node.dataset.composition).length);
+        },
+      }),
+      requestPage: async () => response,
+      parseSection: controlledSection,
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.deepEqual(pageSections(main).map((node) => node.children[0].className), names);
+    const groups = [...pageResults(main).children]
+      .filter((node) => node.classList.contains('mock-learner-adaptive-group'));
+    assert.deepEqual(
+      groups.map((group) => group.children.map((node) => node.children[0].textContent)),
+      [['Source 1', 'Source 2'], ['Source 6', 'Source 7']],
+    );
+    assert.deepEqual(
+      pageResults(main).children.filter((node) => node.dataset.composition)
+        .map((node) => node.children[0].className),
+      [hero, paths, 'skills-development', cohorts, recommendations],
+    );
+    response = responseFor();
+    await controller.load('DEMO_USER_002');
+    assert.equal(disposedSections.at(-1), names.length);
+    assert.ok([...pageResults(main).children].every((node) => node.dataset.composition));
+    assert.deepEqual(pageSections(main).map((node) => node.children[0].className), [
+      ...DEFAULT_BLOCKS, 'cards',
+    ]);
+  });
+
+  test('mixed layouts preserve early optional omission gaps but reject omitted late defaults', () => {
+    const [hero, cohorts, recommendations, paths] = DEFAULT_BLOCKS;
+    const names = [hero, 'cards', paths, recommendations, cohorts];
+    const response = {
+      ...responseFor(),
+      layoutPlan: { schemaVersion: 1, blocks: names },
+      sections: names.flatMap((block, planIndex) => (
+        block === 'cards' ? [] : [{ block, planIndex, html: block }]
+      )),
+      omittedSections: [{
+        planIndex: 1, block: 'cards', status: 'empty', reason: 'no_learner_activity',
+      }],
+    };
+    assert.equal(validateMockLearnerPage(response), response);
+    response.sections = response.sections.filter((section) => section.block !== cohorts);
+    response.omittedSections.push({
+      planIndex: 4, block: cohorts, status: 'empty', reason: 'no_recommendations',
+    });
+    assert.throws(() => validateMockLearnerPage(response));
+  });
+
+  test('wide learning sections break adaptive panel runs while default carousels keep full-width placement', async () => {
+    const names = [
+      PERSONALIZED_HERO, 'learning-stats', 'skills-development', 'continue-learning',
+      'cards', 'learning-path', ...DEFAULT_BLOCKS.slice(1),
+    ];
+    const main = document.createElement('main');
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      requestPage: async () => ({
+        ...responseFor(),
+        layoutPlan: { schemaVersion: 1, blocks: names },
+        optionalPlan: {
+          schemaVersion: 1, blocks: names.filter((name) => !DEFAULT_BLOCKS.includes(name)),
+        },
+        sections: names.map((block, planIndex) => ({ block, planIndex, html: block })),
+      }),
+      parseSection: controlledSection,
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'ready');
+    assert.deepEqual(pageSections(main).map((node) => node.children[0].className), names);
+    const groups = [...pageResults(main).children]
+      .filter((node) => node.classList.contains('mock-learner-adaptive-group'));
+    assert.equal(groups.length, 1);
+    assert.deepEqual(groups[0].children.map((node) => node.children[0].className), [
+      'learning-stats', 'skills-development',
+    ]);
+    assert.deepEqual(
+      pageResults(main).children.filter((node) => node.dataset.layoutWidth === 'wide')
+        .map((node) => node.children[0].className),
+      ['continue-learning', 'learning-path'],
+    );
+    assert.ok(pageSections(main).filter((node) => node.dataset.composition === 'default')
+      .every((node) => node.dataset.layoutWidth === 'full'));
   });
 
   test('response validation rejects unknown blocks, broken indexes, wrong metadata and malformed payloads', () => {
@@ -1948,6 +2883,11 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       (page) => { page.source = 'live'; },
       (page) => { page.optionalPlan.blocks[0] = 'hero'; },
       (page) => { page.optionalPlan.blocks[0] = PERSONALIZED_HERO; },
+      (page) => { delete page.layoutPlan; },
+      (page) => { page.layoutPlan.blocks.reverse(); },
+      (page) => { page.layoutPlan.blocks[1] = 'cards'; },
+      (page) => { page.layoutPlan.blocks.push(DEFAULT_BLOCKS[1]); },
+      (page) => { page.layoutPlan.blocks[DEFAULT_BLOCKS.length] = 'columns'; },
       (page) => { page.sections[0].block = 'header'; },
       (page) => { page.sections[0].planIndex = 1; },
       (page) => { page.sections[0].html = null; },
@@ -1996,6 +2936,30 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     assert.equal(calls.length, 1);
     assert.equal(header.children.length, 0);
     assert.equal(footer.children.length, 0);
+  });
+
+  test('sidebar greeting uses the rendered Hero source and clears the previous learner on failure', async () => {
+    const main = document.createElement('main');
+    let fail = false;
+    const controller = await initMockLearnerPage(main, {
+      prepareAssets: async () => ({ decorate: async () => {} }),
+      parseSection: controlledSection,
+      requestPage: async (id) => {
+        if (fail) throw new MockLearnerPageError('Controlled unavailable service.');
+        return responseFor('cards', id === 'DEMO_USER_001' ? 'Welcome, Developer' : 'Welcome, Business');
+      },
+    });
+    await controller.ready;
+    const greetings = () => main.querySelectorAll('*')
+      .filter((node) => node.classList.contains('mock-my-hub-greeting'))
+      .map((node) => node.textContent);
+    assert.deepEqual(greetings(), ['Welcome, Developer']);
+    await controller.load('DEMO_USER_002');
+    assert.deepEqual(greetings(), ['Welcome, Business']);
+    fail = true;
+    await controller.load('DEMO_USER_003');
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    assert.deepEqual(greetings(), ['Your Learning']);
   });
 
   test('a URL-selected reload cancels the old request and ignores its later stale result', async () => {
@@ -2059,7 +3023,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     assert.equal(window.location.searchParams.get('mockLearnerPage'), '1');
     assert.equal(window.location.searchParams.get('campaign'), 'demo');
     assert.equal(window.location.hash, '#learning');
-    assert.deepEqual(discarded.filter(Boolean), [2]);
+    assert.deepEqual(discarded.filter(Boolean), [DEFAULT_BLOCKS.length + 1]);
   });
 
   test('API and parsing failures show retry, clear results, and do not fabricate an EDS fallback', async () => {
@@ -2211,7 +3175,7 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       assert.equal(main.dataset.mockLearnerState, 'error');
       const alert = main.querySelectorAll('*').find((node) => node.attributes
         .some(({ name, value }) => name === 'role' && value === 'alert'));
-      assert.equal(alert.textContent, 'Unknown or missing synthetic demo learner. Provide a valid learner ID in the URL.');
+      assert.equal(alert.textContent, 'Unknown or missing learner. Provide a valid learner ID in the URL.');
       assert.equal(retryButton(main).hidden, false);
     }
   });
@@ -2286,10 +3250,11 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     assert.equal(findTag(main, 'h1'), undefined);
   });
 
-  test('explicit empty optional plan permits only the supplied mandatory Hero, never frontend insertion', () => {
+  test('explicit empty optional plan permits only the supplied default blocks, never frontend insertion', () => {
     const response = responseFor();
     response.optionalPlan.blocks = [];
-    response.sections = [response.sections[0]];
+    response.layoutPlan.blocks = [...DEFAULT_BLOCKS];
+    response.sections = response.sections.slice(0, DEFAULT_BLOCKS.length);
     assert.equal(validateMockLearnerPage(response), response);
     response.sections = [];
     assert.throws(() => validateMockLearnerPage(response), MockLearnerPageError);
@@ -2338,14 +3303,15 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     }
   });
 
-  test('the shell preserves one mandatory plus five optional occurrences and repeats without injecting another Hero', async () => {
-    const names = [PERSONALIZED_HERO, 'cards', 'columns', 'learning-stats', 'cards', 'columns'];
+  test('the shell preserves four defaults plus five optional occurrences and repeats without injecting another Hero', async () => {
+    const names = [...DEFAULT_BLOCKS, 'cards', 'columns', 'learning-stats', 'cards', 'columns'];
     const main = document.createElement('main');
     const controller = await initMockLearnerPage(main, {
       prepareAssets: async () => ({ decorate: async () => {} }),
       requestPage: async () => ({
         ...responseFor(),
-        optionalPlan: { schemaVersion: 1, blocks: names.slice(1) },
+        optionalPlan: { schemaVersion: 1, blocks: names.slice(DEFAULT_BLOCKS.length) },
+        layoutPlan: { schemaVersion: 1, blocks: names },
         sections: names.map((block, planIndex) => ({ block, planIndex, html: `Source occurrence ${planIndex}` })),
       }),
       parseSection: controlledSection,
@@ -2353,10 +3319,10 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     startPage(main);
     await controller.ready;
     assert.equal(main.dataset.mockLearnerState, 'ready');
-    const renderedNames = pageResults(main).children
+    const renderedNames = pageSections(main)
       .map((section) => section.children[0].className);
     assert.deepEqual(renderedNames, names);
-    assert.equal(pageResults(main).children.length, 6);
+    assert.equal(pageSections(main).length, 9);
     const heroes = main.querySelectorAll('*')
       .filter((node) => node.classList.contains(PERSONALIZED_HERO));
     assert.equal(heroes.length, 1);
@@ -2406,8 +3372,8 @@ describePocSuite('mock-learner-page.test.mjs', () => {
         };
       },
     });
-    assert.equal(calls.filter((call) => call.startsWith('css:')).length, 14);
-    assert.equal(calls.filter((call) => call.startsWith('import:')).length, 12);
+    assert.equal(calls.filter((call) => call.startsWith('css:')).length, 17);
+    assert.equal(calls.filter((call) => call.startsWith('import:')).length, 15);
     calls.push('remote-shell-started');
     window.hlx.codeBasePath = 'https://remote-shell.example.test';
     const staging = document.createElement('div');
@@ -2435,28 +3401,35 @@ describePocSuite('mock-learning-parser.test.mjs', () => {
   const { rawBlock } = pocModule7;
   const { course } = pocModule11;
   const { validRecords } = pocModule11;
-  const { PERSONALIZED_HERO } = pocModule12;
   /* eslint-env node */
 
   function envelope(block, omitted = false) {
     return {
-      schemaVersion: 2,
+      schemaVersion: 4,
       demoOnly: true,
       source: 'synthetic-demo',
+      defaultPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS] },
       optionalPlan: { schemaVersion: 1, blocks: [block] },
+      layoutPlan: { schemaVersion: 1, blocks: [...DEFAULT_BLOCKS, block] },
       sections: [
-        { planIndex: 0, block: PERSONALIZED_HERO, html: 'Controlled mandatory section, not parsed in envelope-only tests' },
-        ...(omitted ? [] : [{ planIndex: 1, block, html: `<div><div class="${block}"></div></div>` }]),
+        ...DEFAULT_BLOCKS.map((name, planIndex) => ({
+          planIndex, block: name, html: 'Controlled default section, not parsed in envelope-only tests',
+        })),
+        ...(omitted ? [] : [{ planIndex: DEFAULT_BLOCKS.length, block, html: `<div><div class="${block}"></div></div>` }]),
       ],
       omittedSections: omitted ? [{
-        planIndex: 1, block, status: 'empty', reason: 'no_started_courses',
+        planIndex: DEFAULT_BLOCKS.length, block, status: 'empty', reason: 'no_started_courses',
       }] : [],
     };
   }
 
   LEARNING_BLOCKS.forEach((name) => {
     test(`${name}: renderable metadata and the real four-cell authoring structure validate`, () => {
-      assert.doesNotThrow(() => validateMockLearnerPage(envelope(name)));
+      if (name === 'recommended-learning') {
+        assert.throws(() => validateMockLearnerPage(envelope(name)));
+      } else {
+        assert.doesNotThrow(() => validateMockLearnerPage(envelope(name)));
+      }
       assert.doesNotThrow(() => validateRawLearningBlock(rawBlock(name, validRecords(name)), name));
     });
 
@@ -2480,14 +3453,20 @@ describePocSuite('mock-learning-parser.test.mjs', () => {
     });
   });
 
-  test('version-2 composition preserves learning grammars and enforces one mandatory plus at most five optional indexes', () => {
+  test('version-4 composition preserves grammars with four defaults and at most five AI indexes', () => {
     const response = envelope('learning-stats');
     response.optionalPlan.blocks = Array(5).fill('learning-stats');
-    response.sections = [response.sections[0], ...Array.from({ length: 5 }, (_, index) => ({
-      planIndex: index + 1, block: 'learning-stats', html: '<div>Not parsed by envelope validation</div>',
-    }))];
+    response.layoutPlan.blocks = [...DEFAULT_BLOCKS, ...response.optionalPlan.blocks];
+    response.sections = [
+      ...response.sections.slice(0, DEFAULT_BLOCKS.length),
+      ...Array.from({ length: 5 }, (_, index) => ({
+        planIndex: index + DEFAULT_BLOCKS.length,
+        block: 'learning-stats',
+        html: '<div>Not parsed by envelope validation</div>',
+      })),
+    ];
     assert.doesNotThrow(() => validateMockLearnerPage(response));
-    response.sections.push({ ...response.sections[0], planIndex: 6 });
+    response.sections.push({ ...response.sections[0], planIndex: DEFAULT_BLOCKS.length + 5 });
     assert.throws(() => validateMockLearnerPage(response));
     assert.throws(() => validateMockLearnerPage(envelope('unknown-learning-block')));
     assert.throws(() => validateMockLearnerPage(envelope('header')));
@@ -2561,35 +3540,16 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
     const { createElement } = doc;
     doc.createElement = (tag) => {
       const node = createElement(tag);
-      node.focus = () => { doc.activeElement = node; };
       node.style.setProperty = (name, value) => { node.style[name] = value; };
-      if (tag === 'dialog') {
-        node.open = false;
-        node.showModal = () => { node.open = true; node.setAttribute('open', ''); };
-        node.close = () => {
-          node.open = false;
-          node.removeAttribute('open');
-          node.dispatch('close');
-        };
-      }
       return node;
     };
     let resize;
-    let widthChange;
     let headerHeight = 72;
     const header = doc.createElement('header');
     header.getBoundingClientRect = () => ({ height: headerHeight });
     doc.body.append(header);
-    const desktopWidth = {
-      matches: false,
-      addEventListener: (type, callback) => { assert.equal(type, 'change'); widthChange = callback; },
-    };
     const view = {
       location: new URL('http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_004&learner=DEMO_USER_010&keep=demo#learning'),
-      matchMedia: (query) => {
-        assert.equal(query, '(min-width: 900px)');
-        return desktopWidth;
-      },
       ResizeObserver: class {
         constructor(callback) { resize = callback; }
 
@@ -2605,7 +3565,6 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
       doc,
       view,
       ...shell,
-      setDesktop(matches) { desktopWidth.matches = matches; widthChange(); },
       resizeHeader(height) { headerHeight = height; resize(); },
     };
   }
@@ -2613,11 +3572,13 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
   test('owned navigation has one real destination, static readable entries and no learner controls', () => {
     const { root, view, content } = environment();
     const links = root.querySelectorAll('a');
-    assert.equal(links.length, 2);
+    assert.equal(links.length, 1);
     links.forEach((link) => {
       assert.equal(link.textContent, 'Your Learning');
       assert.equal(link.getAttribute('aria-current'), 'page');
       assert.equal(link.getAttribute('href'), view.location.href);
+      assert.equal(link.querySelector('img').getAttribute('alt'), '');
+      assert.equal(link.querySelector('img').getAttribute('aria-hidden'), 'true');
     });
     root.querySelectorAll('nav').forEach((nav) => {
       assert.equal(nav.getAttribute('aria-label'), 'Your Learning navigation');
@@ -2633,90 +3594,35 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
     assert.equal(root.querySelectorAll('h1').length, 0);
   });
 
-  test('drawer controls maintain expanded state and focus on open, close and native close events', () => {
-    const { doc, root, content } = environment();
-    const toggle = content.querySelector('button');
-    const dialog = root.querySelector('dialog');
-    const close = dialog.querySelector('button');
-    assert.equal(toggle.getAttribute('aria-haspopup'), 'dialog');
-    assert.equal(toggle.getAttribute('aria-controls'), dialog.id);
-    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    toggle.dispatch('click');
-    assert.equal(dialog.open, true);
-    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-    assert.equal(doc.activeElement, close);
-    close.dispatch('click');
-    assert.equal(dialog.open, false);
-    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(doc.activeElement, toggle);
-    toggle.dispatch('click');
-    dialog.close();
-    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(doc.activeElement, toggle);
-  });
-
-  test('moving an open drawer to desktop closes the modal and focuses visible desktop navigation', () => {
+  test('shell has no custom navigation/theme bar, drawer or saved theme override', () => {
     const {
-      doc, root, content, setDesktop,
+      doc, root, view, content,
     } = environment();
-    const toggle = content.querySelector('button');
-    const dialog = root.querySelector('dialog');
-    toggle.dispatch('click');
-    setDesktop(true);
-    assert.equal(dialog.open, false);
-    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(doc.activeElement, root.querySelector('aside').querySelector('a'));
+    assert.equal(content.children.length, 0);
+    assert.equal(root.querySelectorAll('button,dialog').length, 0);
+    assert.equal(root.querySelector('.mock-my-hub-navigation-band'), null);
+    Object.defineProperty(view, 'localStorage', {
+      get() { throw new Error('Theme must not access saved preferences'); },
+    });
+    const second = createMockMyHubShell(doc, view);
+    assert.equal(second.root.hasAttribute('data-learning-theme'), false);
   });
 
-  test('Escape closes only the owned drawer, returns focus and does not propagate into the global shell', () => {
-    const { doc, root, content } = environment();
-    const toggle = content.querySelector('button');
-    const dialog = root.querySelector('dialog');
-    toggle.dispatch('click');
-    const event = {
-      key: 'Tab',
-      defaultPrevented: false,
-      propagationStopped: false,
-      preventDefault() { this.defaultPrevented = true; },
-      stopPropagation() { this.propagationStopped = true; },
-    };
-    dialog.listeners.get('keydown').handler(event);
-    assert.equal(dialog.open, true);
-    assert.equal(event.defaultPrevented, false);
-    event.key = 'Escape';
-    dialog.listeners.get('keydown').handler(event);
-    assert.equal(dialog.open, false);
-    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-    assert.equal(doc.activeElement, toggle);
-    assert.equal(event.defaultPrevented, true);
-    assert.equal(event.propagationStopped, true);
-  });
-
-  test('Tab and Shift+Tab wrap only at the two meaningful drawer controls', () => {
-    const { doc, root, content } = environment();
-    const dialog = root.querySelector('dialog');
-    const first = dialog.querySelector('button');
-    const last = dialog.querySelector('a');
-    content.querySelector('button').dispatch('click');
-    const event = {
-      key: 'Tab',
-      shiftKey: false,
-      prevented: false,
-      preventDefault() { this.prevented = true; },
-      stopPropagation() {},
-    };
-    dialog.listeners.get('keydown').handler(event);
-    assert.equal(event.prevented, false);
-    last.focus();
-    dialog.listeners.get('keydown').handler(event);
-    assert.equal(event.prevented, true);
-    assert.equal(doc.activeElement, first);
-    event.shiftKey = true;
-    event.prevented = false;
-    dialog.listeners.get('keydown').handler(event);
-    assert.equal(event.prevented, true);
-    assert.equal(doc.activeElement, last);
-    assert.equal(dialog.open, true);
+  test('sidebar greeting follows supplied learner text and resets without retaining the previous learner', () => {
+    const { root, setGreeting } = environment();
+    setGreeting('Welcome, Data Scientist');
+    root.querySelectorAll('.mock-my-hub-greeting').forEach((node) => {
+      assert.equal(node.textContent, 'Welcome, Data Scientist');
+    });
+    assert.deepEqual(root.querySelectorAll('.mock-my-hub-avatar').map((node) => node.textContent), ['D']);
+    setGreeting('Welcome, Business');
+    assert.deepEqual(root.querySelectorAll('.mock-my-hub-avatar').map((node) => node.textContent), ['B']);
+    setGreeting();
+    root.querySelectorAll('.mock-my-hub-greeting').forEach((node) => {
+      assert.equal(node.textContent, 'Your Learning');
+    });
+    assert.doesNotMatch(root.textContent, /Data Scientist|Welcome, Business|Premium Member/);
+    assert.equal(root.querySelectorAll('a').length, 1);
   });
 
   test('My Hub links retain the complete current URL without normalizing or changing learner parameters', () => {
@@ -2731,7 +3637,7 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
     assert.deepEqual(view.location.searchParams.getAll('learner'), ['DEMO_USER_009', 'DEMO_USER_001']);
   });
 
-  test('shell-local header offset tracks actual header size and navigation IDs remain unique', () => {
+  test('shell-local header offset tracks actual header size without hardcoded sidebar position', () => {
     const {
       doc, root, view, resizeHeader,
     } = environment();
@@ -2740,11 +3646,7 @@ describePocSuite('mock-my-hub-shell.test.mjs', () => {
     assert.equal(root.style['--mock-my-hub-header-offset'], '108px');
     const second = createMockMyHubShell(doc, view);
     doc.body.append(second.root);
-    const ids = doc.body.querySelectorAll('[id]').map((node) => node.id);
-    assert.equal(new Set(ids).size, ids.length);
     [root, second.root].forEach((shell) => {
-      const dialog = shell.querySelector('dialog');
-      assert.equal(doc.getElementById(dialog.getAttribute('aria-labelledby')).textContent, 'Your Learning navigation');
       assert.equal(shell.querySelector('aside').getAttribute('style'), null);
     });
   });
@@ -2756,9 +3658,9 @@ describePocSuite('personalized-hero.test.mjs', () => {
   const { mock } = pocModule2;
   const { test } = pocModule2;
   const decorate = pocModule25.default;
-  const { dispose } = pocModule25;
   const { PERSONALIZED_HERO } = pocModule12;
   const { HERO_META_LABELS } = pocModule12;
+  const { HERO_COHORT_LABELS } = pocModule12;
   const { HERO_FACT_LABELS } = pocModule12;
   const { readPersonalizedHero } = pocModule12;
   const { verifyPersonalizedHero } = pocModule12;
@@ -2823,39 +3725,27 @@ describePocSuite('personalized-hero.test.mjs', () => {
     },
   ];
 
+  const cohort = {
+    learnerId: 'DEMO_USER_001',
+    id: '168937',
+    title: 'Frontend Development Practice Cohort',
+    status: 'ON_TRACK',
+    progressPercent: 40,
+    weekProgress: [100, 40, 0, 0, 0, 0, 0],
+    source: 'synthetic-demo',
+  };
+
   afterEach(() => mock.restoreAll());
 
-  function environment(width = 760) {
+  function environment() {
     const doc = createDocument();
     const create = doc.createElement;
-    const observers = [];
-    let currentWidth = width;
     doc.createElement = (tag) => {
       const node = create(tag);
-      node.focus = () => { doc.activeElement = node; };
-      node.contains = (target) => node === target || node.querySelectorAll('*').includes(target);
       node.style.setProperty = (name, value) => { node.style[name] = String(value); };
-      node.getBoundingClientRect = () => ({ width: currentWidth });
       return node;
     };
-    doc.defaultView = {
-      ResizeObserver: class {
-        constructor(callback) { this.callback = callback; observers.push(this); }
-
-        observe(node) { this.target = node; }
-
-        disconnect() { this.disconnected = true; }
-      },
-    };
-    return {
-      doc,
-      observers,
-      resize(nextWidth) {
-        currentWidth = nextWidth;
-        observers.filter((observer) => !observer.disconnected)
-          .forEach((observer) => observer.callback());
-      },
-    };
+    return { doc };
   }
 
   function facts(doc, values, fieldLabels) {
@@ -2873,7 +3763,8 @@ describePocSuite('personalized-hero.test.mjs', () => {
   }
 
   function rawHero(items = developer, {
-    doc = environment().doc, status = items.length ? 'ready' : 'empty',
+    doc = environment().doc, cohort: suppliedCohort = null,
+    status = items.length || suppliedCohort ? 'ready' : 'empty',
     heading = 'Welcome, Developer', description = items.length ? null : 'No current learning cards are available.',
   } = {}) {
     const block = doc.createElement('div');
@@ -2888,7 +3779,13 @@ describePocSuite('personalized-hero.test.mjs', () => {
       p.textContent = description;
       text.append(p);
     }
-    intro.append(text, facts(doc, { schemaVersion: 1, status }, HERO_META_LABELS));
+    const metadata = { schemaVersion: suppliedCohort ? 2 : 1, status };
+    if (suppliedCohort) {
+      Object.keys(HERO_COHORT_LABELS).forEach((field) => {
+        metadata[`cohort${field[0].toUpperCase()}${field.slice(1)}`] = suppliedCohort[field];
+      });
+    }
+    intro.append(text, facts(doc, metadata, HERO_META_LABELS));
     block.append(intro);
     items.forEach((item) => {
       const row = doc.createElement('div');
@@ -2913,22 +3810,10 @@ describePocSuite('personalized-hero.test.mjs', () => {
     return block;
   }
 
-  function buttons(block) {
-    return {
-      previous: block.querySelector('[aria-label="Previous learning cards"]'),
-      next: block.querySelector('[aria-label="Next learning cards"]'),
-      pagination: block.querySelector('.personalized-hero-pagination'),
-    };
-  }
-
   function visible(block) {
-    return block.querySelector('.personalized-hero-slides').children.filter((node) => !node.hidden)
+    return block.querySelector('.personalized-hero-cards').children
+      .filter((node) => !node.hidden && node.querySelector('[data-hero-item-id]'))
       .map((node) => node.querySelector('[data-hero-item-id]').dataset.heroItemId);
-  }
-
-  function click(node) {
-    node.focus();
-    node.dispatch('click');
   }
 
   test('Hero raw schema and four-cell rows validate without weakening the legacy H2 contracts', () => {
@@ -2940,93 +3825,144 @@ describePocSuite('personalized-hero.test.mjs', () => {
     assert.throws(() => validateRawPersonalizedHero(block));
   });
 
-  test('two-card manual groups preserve source order, exact progress, boundaries and activating focus', () => {
+  test('static Hero exposes every supplied card in source order without carousel controls or hidden pages', () => {
     const block = rawHero();
     decorate(block);
     assert.equal(verifyPersonalizedHero(block), true);
     assert.equal(block.querySelectorAll('h1').length, 1);
-    assert.deepEqual(visible(block), developer.slice(0, 2).map((item) => item.id));
+    assert.equal(block.querySelectorAll('h2').length, 0);
+    assert.deepEqual(visible(block), developer.map((item) => item.id));
     assert.deepEqual(block.querySelectorAll('progress').map((node) => node.getAttribute('value')), ['40', '45', '57.5']);
-    const { previous, next } = buttons(block);
-    click(previous);
-    assert.equal(block.dataset.heroPage, '1');
-    assert.equal(previous.getAttribute('aria-disabled'), 'true');
-    click(next);
-    assert.deepEqual(visible(block), [developer[2].id]);
-    assert.equal(block.ownerDocument.activeElement, next);
-    assert.equal(next.getAttribute('aria-disabled'), 'true');
-    click(next);
-    assert.equal(block.dataset.heroPage, '2');
-    assert.equal(block.ownerDocument.activeElement, next);
-    assert.match(block.querySelector('.personalized-hero-announcement').textContent, /Page 2 of 2/);
-    click(previous);
-    assert.equal(block.dataset.heroPage, '1');
+    assert.equal(block.getAttribute('aria-roledescription'), null);
+    assert.equal(block.querySelectorAll('button, [hidden]').length, 0);
+    assert.equal(block.querySelector('.personalized-hero-controls'), null);
+    assert.equal(block.querySelector('.personalized-hero-pagination'), null);
+    assert.deepEqual(block.querySelectorAll('[data-hero-item-id]').map((node) => node.dataset.heroKind), ['course', 'course', 'learningProgram']);
   });
 
-  test('pagination retains its actual button nodes/focus and controls-only arrow keys do not hijack content', () => {
-    const { doc } = environment(316);
-    const block = rawHero(developer, { doc });
+  test('compact progress cards retain exact accessible values and the snapshot counts only supplied highlights', () => {
+    const block = rawHero([
+      developer[0],
+      { ...developer[2], state: 'ENROLLED', progressPercent: 0 },
+      { ...developer[1], progressPercent: 17.125 },
+    ]);
     decorate(block);
-    const { pagination, next } = buttons(block);
-    const target = pagination.children[2];
-    target.focus();
-    pagination.listeners.get('click').handler({ target });
-    assert.equal(block.dataset.heroPage, '3');
-    assert.equal(pagination.children[2], target);
-    assert.equal(doc.activeElement, target);
-    assert.equal(target.getAttribute('aria-current'), 'true');
-    const { handler } = block.querySelector('.personalized-hero-controls').listeners.get('keydown');
-    let prevented = false;
-    handler({ target: next, key: 'ArrowLeft', preventDefault() { prevented = true; } });
-    assert.equal(block.dataset.heroPage, '2');
-    assert.equal(prevented, true);
-    prevented = false;
-    handler({ target: block.querySelector('h3'), key: 'ArrowRight', preventDefault() { prevented = true; } });
-    assert.equal(block.dataset.heroPage, '2');
-    assert.equal(prevented, false);
+    assert.deepEqual(block.querySelectorAll('progress').map((node) => node.getAttribute('value')), ['40', '0', '17.125']);
+    assert.deepEqual(block.querySelectorAll('progress').map((node) => node.getAttribute('aria-valuetext')), ['40% complete', '0% complete', '17.125% complete']);
+    const summary = block.querySelector('.personalized-hero-summary');
+    assert.equal(summary.querySelector('.personalized-hero-total').textContent, '3');
+    assert.deepEqual(summary.querySelectorAll('dt').map((node) => node.textContent), ['In progress', 'Not started']);
+    assert.deepEqual(summary.querySelectorAll('dd').map((node) => node.textContent), ['2', '1']);
+    assert.match(summary.textContent, /not your complete learning history/);
+    assert.doesNotMatch(block.textContent, /Weeks completed|On track|Goal progress|Advanced proficiency/);
   });
 
-  test('actual inner-width threshold controls one/two groups and keeps a focused supplied action visible on resize', () => {
-    const env = environment(599);
-    const records = developer.map((item) => ({ ...item, action: { href: '#controlled-preview', label: 'View controlled preview' } }));
-    const block = rawHero(records, { doc: env.doc });
-    decorate(block);
-    assert.equal(block.dataset.heroVisibleCards, '1');
-    click(buttons(block).next);
-    const focused = block.querySelectorAll('article')[1].querySelector('a');
-    focused.focus();
-    env.resize(600);
-    assert.equal(block.dataset.heroVisibleCards, '2');
-    assert.equal(env.doc.activeElement, focused);
-    assert.deepEqual(visible(block), developer.slice(0, 2).map((item) => item.id));
-    env.resize(316);
-    assert.equal(block.dataset.heroVisibleCards, '1');
-    assert.deepEqual(visible(block), [developer[1].id]);
+  test('different learner payloads retain only their own personalized cards and greeting', () => {
+    const first = rawHero();
+    const second = rawHero([additional[0]], { heading: 'Welcome, Marketing Specialist' });
+    const empty = rawHero([], { heading: 'Welcome, Business' });
+    [first, second, empty].forEach((block) => decorate(block));
+    assert.deepEqual(visible(first), developer.map((item) => item.id));
+    assert.deepEqual(visible(second), [additional[0].id]);
+    assert.equal(second.querySelector('h1').textContent, 'Welcome, Marketing Specialist');
+    assert.equal(empty.querySelector('h1').textContent, 'Welcome, Business');
+    assert.equal(empty.querySelectorAll('article').length, 0);
+    assert.equal(verifyPersonalizedHero(empty), true);
   });
 
-  test('more than four controlled pages use text/arrows and reach every original card without clones or a cap', () => {
-    const env = environment(254);
+  test('larger personalized histories render every original card without clones or a cap', () => {
     const records = [...developer, ...additional];
     const block = rawHero(records, {
-      doc: env.doc, description: 'Controlled contract fixture across existing sources, not a learner composition.',
+      description: 'Controlled contract fixture across existing sources, not a learner composition.',
     });
     decorate(block);
-    const { next, pagination } = buttons(block);
-    assert.equal(pagination.children.length, 0);
-    const reached = [];
-    for (let i = 0; i < records.length; i += 1) {
-      reached.push(...visible(block));
-      click(next);
-    }
-    assert.deepEqual(reached, records.map((item) => item.id));
+    assert.deepEqual(visible(block), records.map((item) => item.id));
     assert.equal(block.querySelectorAll('[data-hero-item-id]').length, records.length);
-    assert.equal(block.dataset.heroPage, String(records.length));
+    assert.equal(verifyPersonalizedHero(block), true);
   });
 
-  test('one-card and valid zero-card regions never create fake cards or available carousel controls', () => {
+  test('compact cards retain supplied descriptions and metadata in a native disclosure', () => {
+    const block = rawHero([{ ...developer[1], description: 'Supplied React course description.' }]);
+    decorate(block);
+    const details = block.querySelector('details');
+    assert.equal(details.querySelector('summary').textContent, 'Learning details');
+    assert.equal(details.querySelector('.learning-description').textContent, 'Supplied React course description.');
+    assert.match(details.textContent, /Technology/);
+    assert.match(details.textContent, /90 min/);
+  });
+
+  test('cohort and week cards supplement, rather than replace, source learner cards', () => {
+    const block = rawHero(developer, { cohort });
+    assert.doesNotThrow(() => validateRawPersonalizedHero(block));
+    decorate(block);
+    assert.equal(verifyPersonalizedHero(block), true);
+    assert.equal(block.querySelector('.personalized-hero-eyebrow').textContent, 'Your learning');
+    assert.equal(block.querySelector('h1').textContent, 'Welcome, Developer');
+    assert.equal(block.querySelectorAll('h2').length, 0);
+    assert.deepEqual(visible(block), developer.map((item) => item.id));
+    const status = block.querySelector('[data-hero-cohort-card="status"]');
+    assert.match(status.textContent, /On track/);
+    assert.doesNotMatch(status.textContent, /simulated|synthetic|demo/i);
+    assert.equal(status.querySelector('a').getAttribute('href'), '/cohort/168937');
+    assert.equal(status.querySelector('progress').getAttribute('value'), '40');
+    const weeks = block.querySelector('[data-hero-cohort-card="weeks"]');
+    assert.equal(weeks.querySelector('.personalized-hero-weeks-count').textContent, '1/7');
+    assert.equal(weeks.querySelectorAll('[role="img"]').length, 7);
+    assert.equal(weeks.querySelectorAll('[role="img"]')[1].getAttribute('aria-label'), 'Week 2: 40% complete');
+    block.querySelectorAll('[data-hero-cohort-card]')[1].remove();
+    assert.equal(verifyPersonalizedHero(block), false);
+  });
+
+  test('a valid cohort-only Hero retains both cards without fabricating course activity', () => {
+    const block = rawHero([], { cohort });
+    decorate(block);
+    assert.equal(verifyPersonalizedHero(block), true);
+    assert.equal(block.querySelectorAll('[data-hero-item-id]').length, 0);
+    assert.equal(block.querySelectorAll('[data-hero-cohort-card]').length, 2);
+  });
+
+  [
+    { status: 'NOT_STARTED', progressPercent: 0, completed: 0 },
+    { status: 'COMPLETED', progressPercent: 100, completed: 7 },
+  ].forEach(({ status, progressPercent, completed }) => {
+    test(`renders explicitly ${status} weekly evidence without inferring completion`, () => {
+      const block = rawHero([], {
+        cohort: {
+          ...cohort, status, progressPercent, weekProgress: Array(7).fill(progressPercent),
+        },
+      });
+      decorate(block);
+      assert.equal(verifyPersonalizedHero(block), true);
+      assert.equal(block.querySelector('.personalized-hero-weeks-count').textContent, `${completed}/7`);
+      assert.equal(block.querySelector('progress').getAttribute('value'), String(progressPercent));
+    });
+  });
+
+  test('schema 2 rejects incomplete or version-mismatched cohort metadata', () => {
+    const incomplete = rawHero(developer, { cohort });
+    incomplete.children[0].children[1].children.at(-1).remove();
+    assert.throws(() => validateRawPersonalizedHero(incomplete));
+    const mismatch = rawHero(developer, { cohort });
+    mismatch.children[0].children[1].children[0].childNodes[1].textContent = ' 1';
+    assert.throws(() => validateRawPersonalizedHero(mismatch));
+  });
+
+  [
+    { source: 'live-alm' }, { weekProgress: [100, 'Infinity'] },
+    { weekProgress: [100, -1] }, { weekProgress: [100, 101] },
+    { status: 'NOT_STARTED' }, { status: 'COMPLETED' }, { id: 'unknown' },
+  ].forEach((invalid) => {
+    test(`rejects invalid synthetic cohort evidence ${JSON.stringify(invalid)}`, () => {
+      assert.throws(() => validateRawPersonalizedHero(rawHero(developer, {
+        cohort: { ...cohort, ...invalid },
+      })));
+    });
+  });
+
+  test('one-card and valid zero-card regions never create fake cards or carousel controls', () => {
     const one = rawHero(developer.slice(0, 1));
     decorate(one);
-    assert.equal(one.querySelector('.personalized-hero-controls').hidden, true);
+    assert.equal(one.querySelector('.personalized-hero-controls'), null);
     assert.equal(one.querySelectorAll('[data-hero-item-id]').length, 1);
     ['empty', 'unavailable'].forEach((status) => {
       const block = rawHero([], { status, description: 'Explicit controlled source state.' });
@@ -3054,8 +3990,13 @@ describePocSuite('personalized-hero.test.mjs', () => {
     decorate(block);
     assert.equal(verifyPersonalizedHero(block), true);
     assert.equal(block.querySelectorAll('progress, a, img').length, 0);
+    assert.equal(block.querySelectorAll('.personalized-hero-progress-ring').length, 0);
     assert.equal(block.querySelector('time').getAttribute('datetime'), '2026-09-15T16:00:00.000Z');
-    assert.match(block.textContent, /not an official qualification/);
+    assert.doesNotMatch(block.textContent, /official qualification/i);
+    const summary = block.querySelector('.personalized-hero-summary');
+    assert.match(summary.textContent, /Earned awards shown/);
+    assert.deepEqual(summary.querySelectorAll('dt').map((node) => node.textContent), ['Earned awards']);
+    assert.deepEqual(summary.querySelectorAll('dd').map((node) => node.textContent), ['1']);
   });
 
   [null, 'Infinity', -1, 0, 100].forEach((progressPercent) => {
@@ -3130,19 +4071,12 @@ describePocSuite('personalized-hero.test.mjs', () => {
     assert.doesNotThrow(() => validateRawPersonalizedHero(block, active));
   });
 
-  test('same-node decoration is idempotent and explicit discard tears down the sole resize observer', () => {
-    const env = environment();
-    const block = rawHero(developer, { doc: env.doc });
+  test('same-node static Hero decoration is idempotent', () => {
+    const block = rawHero();
     decorate(block);
     const first = snapshot(block);
     decorate(block);
     assert.deepEqual(snapshot(block), first);
-    assert.equal(env.observers.length, 1);
-    dispose(block);
-    dispose(block);
-    assert.equal(env.observers[0].disconnected, true);
-    env.resize(316);
-    assert.equal(block.dataset.heroVisibleCards, '2');
   });
 });
 
@@ -3258,7 +4192,7 @@ describePocSuite('detail-pages.test.mjs', () => {
     entityType: 'cohort',
     cohort: {
       id: '168935',
-      title: 'Synthetic Cohort',
+      title: 'Leadership Cohort',
       shortDescription: 'Short.',
       description: 'Long.',
       purpose: 'Purpose.',
@@ -3307,7 +4241,7 @@ describePocSuite('detail-pages.test.mjs', () => {
     },
     prerequisites: [],
     cohorts: [{
-      id: '168935', title: 'Synthetic Cohort', shortDescription: 'S.', status: 'COMPLETED', startDate: '2026-03-02',
+      id: '168935', title: 'Leadership Cohort', shortDescription: 'S.', status: 'COMPLETED', startDate: '2026-03-02',
     }],
   });
   const respond = (status, body) => async () => ({
@@ -3350,14 +4284,14 @@ describePocSuite('detail-pages.test.mjs', () => {
     assert.deepEqual(calls, ['http://127.0.0.1:9081/api/mock/cohorts/168935']);
   });
 
-  test('renders cohort and course templates with synthetic labelling, links and the shared banner', async () => {
+  test('renders cohort and course templates with links and the shared banner', async () => {
     const doc = createDocument();
     const cohortBlock = doc.createElement('div');
     await loadDetailBlock(cohortBlock, 'cohort', cohortModule.renderCohort, {
       doc, pathname: '/cohort/168935', fetchImpl: respond(200, cohortPayload()), manager: tracker(),
     });
-    assert.deepEqual(texts(cohortBlock, 'h1'), ['Synthetic Cohort']);
-    assert.ok(cohortBlock.textContent.includes('Synthetic demo cohort'));
+    assert.deepEqual(texts(cohortBlock, 'h1'), ['Leadership Cohort']);
+    assert.doesNotMatch(cohortBlock.textContent, /synthetic|fictional|simulated|demo/i);
     assert.ok(cohortBlock.textContent.includes('No prerequisites required.'));
     assert.ok(cohortBlock.textContent.includes('Not part of a learning program'));
     assert.deepEqual(cohortBlock.querySelectorAll('a').map((a) => a.getAttribute('href')), ['/', '/course/270001', '/course/270001']);
@@ -3365,7 +4299,7 @@ describePocSuite('detail-pages.test.mjs', () => {
     await loadDetailBlock(courseBlock, 'course', courseModule.renderCourse, {
       doc, pathname: '/course/270001', fetchImpl: respond(200, coursePayload()), manager: tracker(),
     });
-    assert.ok(courseBlock.textContent.includes('Synthetic demo course'));
+    assert.doesNotMatch(courseBlock.textContent, /synthetic|fictional|simulated|demo/i);
     assert.ok(courseBlock.querySelectorAll('a').some((a) => a.getAttribute('href') === '/cohort/168935'));
     [cohortBlock, courseBlock].forEach((block) => {
       const [aside] = block.querySelectorAll('aside');
@@ -3419,13 +4353,13 @@ describePocSuite('detail-pages.test.mjs', () => {
     let [page] = manager.getHistory(learner).pages;
     assert.deepEqual(Object.keys(page), ['path', 'pageType', 'entityType', 'entityId', 'detailsStatus', 'visitedAt', 'source']);
     assert.equal(page.detailsStatus, 'unavailable');
-    manager.enrichPage('/cohort/168935', 'Synthetic Cohort');
+    manager.enrichPage('/cohort/168935', 'Leadership Cohort');
     manager.recordPage('/cohort/168935');
     const { pages } = manager.getHistory(learner);
     assert.equal(pages.length, 1);
     [page] = pages;
     assert.equal(page.detailsStatus, 'available');
-    assert.equal(page.title, 'Synthetic Cohort');
+    assert.equal(page.title, 'Leadership Cohort');
     manager.recordPage('/course/999999');
     manager.discardPage('/course/999999');
     assert.deepEqual(manager.getHistory(learner).pages.map((item) => item.path), ['/cohort/168935']);
