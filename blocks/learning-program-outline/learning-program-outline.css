@@ -1,0 +1,211 @@
+@import url('../../styles/premium-hub-blocks.css');
+
+.learning-program-outline .lpo-cohort {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.learning-program-outline .lpo-cohort-heading-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.learning-program-outline .lpo-cohort-heading {
+  font-size: 20px;
+}
+
+.learning-program-outline .badge-not-started {
+  background: #ffd100;
+  color: #151515;
+}
+
+.learning-program-outline .badge[data-status="STARTED"] {
+  background: #e5eeff;
+}
+
+.learning-program-outline .badge[data-status="COMPLETED"] {
+  background: #d7edda;
+}
+
+.learning-program-outline .lpo-card {
+  padding: 16px;
+  border: 1px solid #e6e6e6;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 1px 4px #00000012;
+}
+
+.learning-program-outline .lpo-title {
+  margin-bottom: 20px;
+  font-size: 18px;
+}
+
+.learning-program-outline .outline-week {
+  border-bottom: 1px solid #e6e6e6;
+}
+
+.learning-program-outline :is(.outline-week-header, .outline-course-toggle) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 70px;
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.learning-program-outline .outline-chevron {
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  border-right: 1px solid currentcolor;
+  border-bottom: 1px solid currentcolor;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.learning-program-outline [aria-expanded="true"] > .outline-chevron {
+  transform: rotate(225deg);
+}
+
+.learning-program-outline .outline-toggle-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.learning-program-outline .outline-week-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 22%;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.learning-program-outline .outline-week-progress .progress-bar {
+  flex: 1;
+}
+
+.learning-program-outline .progress-status {
+  max-width: 100px;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.learning-program-outline .outline-week-header > .progress-status::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #cf9900;
+  content: '';
+}
+
+.learning-program-outline .progress-status[data-status="COMPLETED"]::before {
+  background: #268441;
+}
+
+.learning-program-outline .progress-status[data-status="IN_PROGRESS"]::before {
+  background: #4163ff;
+}
+
+.learning-program-outline .progress-status[data-status="unavailable"]::before {
+  background: #888;
+}
+
+.learning-program-outline .outline-week-body {
+  padding: 0 12px 16px;
+}
+
+.learning-program-outline .outline-course {
+  border: 1px solid #eee;
+  border-radius: 6px;
+}
+
+.learning-program-outline .outline-module {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px;
+  border-top: 1px solid #eee;
+}
+
+.learning-program-outline .outline-module-thumb {
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 4px;
+  background: #f0f3ff;
+}
+
+.learning-program-outline .outline-module-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.learning-program-outline .outline-module-title-text {
+  font-weight: 600;
+}
+
+.learning-program-outline .outline-module-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.learning-program-outline .outline-module-actions {
+  margin-left: auto;
+}
+
+.learning-program-outline .badge-neutral {
+  background: #eee;
+}
+
+.learning-program-outline .premium-show-more {
+  margin: 20px 12px 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--link-color, #3b63fb);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (width < 600px) {
+  .learning-program-outline .outline-week-header {
+    flex-wrap: wrap;
+  }
+
+  .learning-program-outline .outline-toggle-title {
+    flex-basis: calc(100% - 25px);
+  }
+
+  .learning-program-outline .outline-week-progress {
+    width: 60%;
+    margin-left: 22px;
+  }
+
+  .learning-program-outline .outline-module {
+    padding: 12px 0;
+  }
+}

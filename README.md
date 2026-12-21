@@ -63,14 +63,161 @@ is unchanged. The API is unauthenticated and is not suitable for public hosting.
 With the same local backend and its server-only Gemini configuration, open
 `http://localhost:3000/for-you?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012`.
 The four role learners listed below are supported. Sections appear progressively;
-loading uses a shimmer skeleton (static with reduced motion), and the page
-discards partial sections if generation fails or the learner changes. Standard
+loading uses a shimmer skeleton (static with reduced motion). Valid sections remain
+visible on generation failure alongside the error and Retry action; a learner change
+clears the previous learner's sections. Standard
 headings, course facts and progress come from source data.
 The model assesses supplied source data, then selects and orders supported blocks
 and available source items; the backend validates its selections. Course
 facts and progress remain source-backed. Hero remains backend-owned. Spotlight
 and detailed learning paths require explicit source evidence before becoming
 eligible. The page is available through the local backend.
+
+#### Suggested Cohorts adaptive presentations
+
+The existing Suggested Cohorts decorator accepts node-bound, validated presentation
+metadata from complete-guide generation. It supports `featured-stack` (four cohorts,
+first featured), `compact-grid` (four), `wide-pair` (two) and `spotlight` (one).
+The selected source order and existing category filters and cohort destinations are
+preserved. Missing or unavailable presentation metadata falls back to the conventional
+carousel using only the selected cohort records; the eligible snapshot is kept separately.
+Legacy authored blocks without a snapshot keep their existing carousel behavior.
+
+An early cohort source snapshot enables one neutral loading placeholder without an
+additional request. It is removed when the selected block is ready or omitted.
+Failed generation still displays the page error and Retry action.
+
+Comparison Table has a semantic, horizontally scrollable renderer and isolated
+synthetic comparison tests. It is **not enabled in the normal decorator**: current
+source records have no trusted product associations. A future approved metadata
+adapter is required; model-provided metadata cannot enable comparison. No source
+fields, backend contracts or product associations have been added.
+
+Cards share validated destinations, status labels and stable, accessible no-image
+fallbacks. Optional local images are supported separately from the six-field cohort
+contract; failed images are removed once without retries. The current source has no
+cohort imagery. Ratings, difficulty, bookmark/copy actions and product filters are not
+fabricated. The layouts retain the project's bundled Roboto fonts rather than loading
+the reference's external font. Layouts stack on narrow screens; comparison overflow
+stays within its keyboard-focusable scrolling region.
+
+For isolated local verification without backend, Gemini or ALM requests, open
+`http://localhost:3000/test/fixtures/cohort-presentations.html`.
+It renders the actual decorator/shared renderers at 1440px, 768px and 390px, reports
+geometry/filter/focus/link checks, and includes loading, carousel fallback and image
+success/failure cases. Use `?layout=wide-pair` (or another supported fixture key) to
+inspect a single presentation. Comparison product proof and illustration examples
+are explicitly synthetic UI-test inputs, not production cohort metadata.
+
+#### Trusted supplemental cohort metadata (Phase 5)
+
+The current ten cohort detail records are explicitly synthetic and have no image
+or product associations. Expanded course thumbnails are explicitly null. Existing
+icons/banners have no approved cohort association, and interest/category strings
+are not product IDs. No EXL product catalogue or reusable bookmark/clipboard service
+was found. The existing detail loader still serves `/api/mock/cohorts/:id`; it has
+no enrichment fields, so no additional detail requests or endpoints were introduced.
+
+`scripts/cohort-metadata.js` defines a composition-time mock adapter. Its inputs are
+an authoritative canonical `cohortIds` array, a product registry `[{id,label}]`, an
+approved asset registry `[{id,src}]`, and this separate supplemental source:
+
+```json
+{
+  "schemaVersion": 1,
+  "demoOnly": true,
+  "source": "synthetic-demo",
+  "cohorts": [
+    {
+      "cohortId": "168935",
+      "presentationMetadata": {
+        "image": {
+          "assetId": "asset:test-learning-icon",
+          "alt": "Synthetic UI test learning illustration"
+        },
+        "productIds": ["product:synthetic-a"]
+      }
+    }
+  ]
+}
+```
+
+This example is a test-only association, not a claim about that source cohort.
+Both image and product associations may be omitted. Empty product arrays mean
+explicitly no associations; omitted products remain unknown. Unknown fields,
+unknown cohort/product/asset IDs, duplicate registry/cohort/product associations,
+invalid types and absent/empty image alternative text are rejected, not repaired.
+Assets must be explicitly registered local absolute image paths: no external,
+protocol-relative, traversal, query/signed or fragment URLs. The registry is an
+approval boundary, not a directory scan or a title-based image lookup.
+
+The adapter resolves asset IDs and product IDs into detached records shaped as
+`{cohort: <unchanged six fields>, presentationMetadata: {image?: {src,alt}, products?: [{id,label}]}}`.
+It preserves input order and snapshots its configuration; callers cannot mutate
+subsequent results. All five renderers consume the same normalized metadata.
+Missing metadata remains valid and uses the existing image fallback. Failed assets
+are remembered within a block instance so filter changes do not repeatedly retry
+them; replacing cards also removes their pending image listeners.
+
+**Normal pages intentionally remain unenriched.** No real associations were
+discovered. The default resolver returns absent metadata; synthetic registries and
+associations live only in isolated test fixtures. An approved production adapter
+can replace this resolver without changing the guide protocol or renderers.
+The decorator factory is a code-composition/test seam, not a request API. DOM
+attributes, URL parameters, AI output and the existing node-bound handoff cannot
+provide supplemental metadata. This is not a claim of browser tamper-proofing or
+authenticated production identity.
+
+When explicit products are supplied by an approved adapter, filter options come
+only from the complete eligible collection, including multi-product cohorts.
+Active product/category filters intersect over that collection in source order.
+Exact layout cardinalities retain the selected layout; other counts use the
+conventional carousel, including the existing empty state at zero. Clearing both
+filters restores the original AI-selected order/layout. No AI rerun occurs.
+Without product metadata, existing category filtering remains unchanged.
+
+Comparison remains unavailable in the normal decorator, even with shared product
+metadata. The isolated renderer can compare explicit products, title, status,
+duration, category and description. The reference additionally shows start
+information, difficulty and rating; these are not part of this approved supplemental
+contract. Production needs an approved comparison schema/required-row decision and
+validated sources before the runtime gate can change. Product enrichment alone is
+insufficient; unavailable attributes are never inferred from course records.
+
+The browser fixture also includes `?layout=metadata-compact-grid` and analogous
+`metadata-featured-stack`, `metadata-wide-pair`, `metadata-spotlight`,
+`metadata-comparison-table` and `metadata-gated-comparison` cases. They exercise
+test-only image/product enrichment and filter/cardinality/empty-state transitions
+at 1440px, 768px and 390px. The existing learning icon is a UI-test illustration,
+not approved cohort artwork. No synthetic source is installed into normal pages.
+
+**Deferred actions:** no bookmark or copy-link controls were added. Bookmarking
+needs an approved session-only versus persistent policy, verified learner identity,
+storage/service contract, refresh semantics and cross-section synchronization.
+Do not persist state against demo learner IDs or assume local storage is approved.
+For future copy-link behavior, the existing `/cohort/:id` destination can be made
+absolute with the page's origin only if that origin is approved for sharing;
+otherwise a canonical share-URL contract is required. Recommend an explicit user
+gesture, Clipboard API in a secure context, an accessible success status, and a
+visible failure/manual-copy option when denied or unsupported. Do not silently
+claim success or use deprecated clipboard workarounds. These decisions require
+approval in a separate phase.
+
+#### Isolated synthetic Cohort POC composition
+
+The complete-guide mock page accepts `&cohortPoc=1` only together with
+`mockLearnerPage=1` and a loopback hostname. This composition setting enables
+the existing `cohort-metadata.js` adapter with the separate frontend
+`cohort-poc-metadata.js` synthetic registries. It displays an explicit POC
+notice and supplies mock images/product chips only; it does not add metadata
+to the AI request or Phase 3 handoff.
+
+Example:
+
+`http://localhost:3000/for-you?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012&cohortPoc=1`
+
+Normal runtime ignores synthetic registries. Arbitrary `cohortPoc` or metadata
+parameters on a non-loopback/non-mock page cannot activate them.
 
 #### Opt-in AI-content pilot
 
@@ -99,6 +246,105 @@ npm run start:mock-for-you
 # In this frontend repository, using the existing AEM CLI:
 aem up --no-open --no-stop-other --html-folder drafts --html-mount /
 ```
+
+### Reconstructed Premium My Hub (local only)
+
+Open `http://localhost:3000/for-you` with the existing backend running on port
+9081. The reconstructed My Hub is now the default on this local route, using
+`DEMO_USER_001` unless a supported `learner` parameter is supplied. The existing
+`mockForYou=1` and `mockLearnerPage=1` modes still use their earlier flows.
+Non-local pages are unaffected.
+
+Learner selection is query-only, with no visible selector or persistent demo
+notice. For example, use `/for-you?learner=DEMO_USER_012` for the Developer role,
+or `/for-you?learner=DEMO_USER_011` for Business User. The data remains synthetic
+and local-only; changing the presentation does not connect production services.
+
+The standalone `http://localhost:3000/drafts/premium-my-hub.html` page is retained
+as the shared markup template and an independent preview. This is reconstruction
+from the supplied screenshot/DOM, not original production code.
+The five mandatory blocks are `cohort-detail-enrolled`, `learning-program-outline`,
+`cohort-discussion-board-simplified`, `cohort-resources` and `sandbox-access`.
+They use the real EDS section/block loader and the reference DOM class names.
+The other carousel/media sections and the eight earlier custom blocks are unchanged.
+
+The draft is a standalone page, not the responsive iframe harness. Its hero uses
+compact paired progress cards on desktop and stacked cards on narrow screens.
+Section indicators show source percentages as circles: completed, partial, empty,
+or explicitly unavailable. They do not invent weekly enrollment or progress.
+The main route reuses that markup with the existing site header/footer, preserving
+other authored sections rather than duplicating the five block implementations.
+
+The explicit demo boundary is `scripts/premium-hub-data.js`: bind a validated
+synthetic view model to each block before EDS loads it. It deliberately rejects
+production identity. A future authenticated production adapter needs a separately
+verified contract; do not relabel live responses as synthetic.
+`scripts/premium-hub-preview.js` loads the view model and starts one asynchronous,
+text-only welcome request after the five sections have rendered. Name, cohort,
+progress and curriculum are never generated. AI failure leaves the default
+`Welcome <source name>,` heading intact, or `Welcome back,` when the source has
+no name. Generated copy is inserted as text.
+
+For the four role learners, the premium route stages validated Complete-guide
+sections in response order and decorates them using the existing local EDS assets
+after the stream completes. Its five mandatory blocks remain in place; the
+backend-owned guide Hero is not rendered a second time. Suggested Cohorts is
+shown only when selected, and its carousel fallback uses selected records only.
+Recommended Learnings supports mixed course and cohort cards, preserving supplied
+formats, cohort schedules and verified destinations. Cohort recommendations are
+available only with a complete synthetic cohort-activity inventory; the current
+role inventories are explicitly incomplete, so they do not supply cohort
+recommendation candidates. Suggested Cohorts remains independent.
+Each guide attempt includes a UUID `requestId` in the local request URL and logs
+its lifecycle in the browser console to help distinguish concurrent requests.
+For each browser-tab session, a random session ID lets the local backend retain
+the first completed composition for each learner and replay it on refresh. The
+browser stores that ID and validated personalized welcome text, not guide records.
+Guide sections are still validated and decorated on every render. Closing the
+tab ends its browser session; restarting the backend clears its in-memory cache.
+The cache holds at most 100 compositions and evicts the least recently used.
+If session storage is unavailable, the page warns that layouts may change.
+This is a synthetic local-preview convenience, not authenticated production
+session storage; source or eligibility changes require a fresh session or backend
+restart.
+
+All five selectable users now have separate, complete My Hub mock scenarios:
+
+| Learner query | Fictional name | Program progress |
+| --- | --- | --- |
+| `DEMO_USER_001` | Alex Morgan | 57.5% |
+| `DEMO_USER_011` | Priya Shah | 23.33% |
+| `DEMO_USER_012` | Jordan Lee | 48.33% |
+| `DEMO_USER_013` | Morgan Chen | 66.67% |
+| `DEMO_USER_014` | Taylor Reed | 100% |
+
+Each has four authored weeks, six existing catalog courses, one explicitly
+fictional practice module per course, two fictional discussions and two real
+local TXT downloads. These come from the backend's isolated
+`mocks/premium-hub.mock.json`, not new production records. Original role/activity
+fixtures and catalog membership are unchanged. Program progress uses the
+existing course-mean policy; supplied week progress is checked against its course
+activity. Names are stored mock data, never generated by the welcome model.
+Unsupported course launch, See courses and View all actions remain disabled.
+
+Sandbox cards demonstrate provisioning, denied and available-local-practice
+states. Available examples open only `/drafts/premium-sandbox.html`, an
+unprotected fictional exercise page with workbook downloads. They do not provide
+a product sandbox, credentials or permissions.
+No signed URLs from the reference are stored. The original banner/thumbnail,
+production styles and services are unavailable: the existing
+`icons/premium-hero-banner.webp` is a temporary learning-themed banner, no cohort
+thumbnail is invented, and existing Roboto fonts are used. Section completion is
+labelled as weeks for these explicit week-based mock scenarios, and as sections
+for generic curricula. This is not pixel-identical
+or verified production behavior.
+
+For real-page responsive inspection, open
+`http://localhost:3000/test/fixtures/premium-hub-responsive.html`; the frames
+use 1038px and 390px viewport widths. Both frames are visually scaled only
+to fit the inspection page; their CSS viewport widths remain unchanged.
+Run focused tests with
+`node --experimental-default-type=module --test test/premium-hub.test.mjs`.
 
 Open `http://localhost:3000/for-you?mockLearnerPage=1&learner=DEMO_USER_001`.
 Phase 22 removes the visible learner selector. Manually enter the learner parameter
@@ -634,6 +880,40 @@ No feature/recommendation source, media, destination or metric was added. Native
 chrome acceptance covered all ten learners, nine representative CSS viewport widths,
 actual response/DOM order, local assets, feedback and separately identified authored
 block captures. Physical-device or manual screen-reader acceptance is not implied.
+
+### Continue Learning presentations
+
+The existing Continue Learning block defaults to `progress-grid`. Its internal
+`resume-list` and `featured-progress` presentations can be exercised with the
+synthetic fixture at `/test/fixtures/continue-learning-presentations.html`.
+The resume list visually leads with the first visible course and updates that
+emphasis when filters change; it does not change the selected course order.
+The resume list and format shelves use decorative placeholders when no image
+is supplied; they do not create image records or destinations.
+The fixture's explicit presentation input is not a production learner or URL
+selection mechanism.
+
+### Recommended Learning presentations
+
+The singular Recommended Learning block defaults to `discovery-grid`. Its
+`featured-discovery`, `format-shelves` and `compact-list` presentations are
+available to the synthetic fixture at
+`/test/fixtures/recommended-learning-presentations.html`; the fixture input
+does not enable production presentation selection. Format shelves preserve
+the selected sequence as consecutive runs, including unavailable formats.
+
+### Learning Path presentations
+
+The Learning Path block defaults to `guided-timeline`. The internal
+`compact-stepper` presentation is available to the synthetic fixture at
+`/test/fixtures/learning-path-presentations.html`. This fixture input does not
+enable production presentation selection. A milestone roadmap remains
+unavailable because trusted milestone grouping is not supplied.
+
+The local Complete-guide clients negotiate these three block-specific
+presentations with the backend. Validated keys are bound to each parsed block
+node; invalid or missing keys retain the block's default without changing its
+selected records. Suggested Cohorts retains its separate presentation contract.
 
 ### Normal My Hub remains closed
 

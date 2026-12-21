@@ -53,7 +53,11 @@ export default async function prepareEdsBlockAssets(blockNames, stylesheet, depe
     }
     const rowCount = block.children.length;
     block.dataset.blockStatus = 'loading';
-    if (module.default) await module.default(block);
+    if (module.default) {
+      if (name === 'suggested-cohorts' && dependencies.decorateSuggestedCohorts) {
+        await dependencies.decorateSuggestedCohorts(module, block);
+      } else await module.default(block);
+    }
     if (name === 'cards' && block.querySelectorAll(':scope > ul > li').length !== rowCount) {
       throw new Error('Cards decoration did not complete.');
     }

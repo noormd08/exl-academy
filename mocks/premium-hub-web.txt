@@ -1,0 +1,8 @@
+FICTIONAL WEB DEVELOPMENT PRACTICE WORKBOOK
+
+1. Write a function with explicit inputs and outputs.
+2. Sketch a browser event flow and identify state changes.
+3. Split an interface into reusable React components.
+4. Describe acceptance checks for the interface.
+
+Local demonstration only. No enrollment, grading or product access is provided.

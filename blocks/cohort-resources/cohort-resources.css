@@ -1,0 +1,37 @@
+@import url('../../styles/premium-hub-blocks.css');
+
+.cohort-resources .resources-title {
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+
+.cohort-resources .resources-simple-list {
+  display: grid;
+  gap: 12px;
+}
+
+.cohort-resources .resources-simple-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f8f8f8;
+  color: var(--text-color, #222);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cohort-resources .resources-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cohort-resources .badge-primary {
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #4163ff;
+  color: white;
+  font-size: 9px;
+}

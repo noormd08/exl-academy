@@ -1,4 +1,4 @@
-import { el, appendProgress } from './learning-block-utils.js';
+import { el, appendProgress, time } from './learning-block-utils.js';
 import { readLearningCollection, PERSONALIZED_PATHS } from './default-blocks.js';
 
 const instances = new WeakMap();
@@ -50,10 +50,25 @@ export default function decorate(block) {
     if (paths) media.append(el(doc, 'span', 'learning-collection-art-label', 'Personalised Learning Path'));
     if (item.durationMinutes !== undefined) {
       media.append(el(doc, 'span', 'learning-collection-duration', `${item.durationMinutes} min`));
+    } else if (item.duration) {
+      media.append(el(doc, 'span', 'learning-collection-duration', item.duration));
     }
     const body = el(doc, 'div', 'learning-collection-body');
     if (paths) body.append(el(doc, 'span', 'learning-collection-state', item.state === 'STARTED' ? 'In progress' : 'Enrolled'));
-    else body.append(el(doc, 'span', 'learning-collection-kind', item.kind === 'course' ? 'Course' : 'Learning program'));
+    else {
+      body.append(el(doc, 'span', 'learning-collection-kind', {
+        course: 'Course', learningProgram: 'Learning program', cohort: 'Cohort',
+      }[item.kind]));
+    }
+    if (item.deliveryFormat) body.append(el(doc, 'span', 'learning-collection-kind', item.deliveryFormat));
+    if (item.cohortStatus) {
+      body.append(el(
+        doc,
+        'span',
+        'learning-collection-state',
+        item.cohortStatus === 'UPCOMING' ? 'Upcoming' : 'In progress',
+      ));
+    }
     const title = el(doc, 'h3', '', item.title);
     if (item.action) {
       const link = el(doc, 'a', '', item.title);
@@ -61,6 +76,9 @@ export default function decorate(block) {
       title.replaceChildren(link);
     }
     body.append(title);
+    if (item.category) body.append(el(doc, 'p', '', item.category));
+    if (item.startDate) body.append(time(doc, item.startDate, 'Starts '));
+    if (item.endDate) body.append(time(doc, item.endDate, 'Ends '));
     if (paths) {
       appendProgress(doc, body, item.progressPercent, String(item.progressPercent), `${item.title} progress`, item.state);
     }

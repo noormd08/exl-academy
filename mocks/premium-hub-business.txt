@@ -1,0 +1,8 @@
+FICTIONAL BUSINESS DISCOVERY PRACTICE WORKBOOK
+
+1. Draft five stakeholder discovery questions.
+2. Separate a business outcome from a proposed solution.
+3. Write one user story and map the supporting process.
+4. Define measurable acceptance criteria.
+
+Local demonstration only. These are not real stakeholder records.

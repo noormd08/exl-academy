@@ -2,14 +2,17 @@ import {
   action, appendActions, appendProgress, appendState, basicCard, chip, choice,
   decorateLearningBlock, el, learningObject, requireContent, rich, stateProgress, text,
 } from '../../scripts/learning-block-utils.js';
+import { getAdaptivePresentation } from '../../scripts/adaptive-presentation.js';
 
-export default function decorate(block) {
+export function decorateLearningPath(block, { presentation } = {}) {
   decorateLearningBlock(block, 'learning-path', (rows, doc) => {
     const items = rows.map((row) => {
       const kind = choice(row.kind, ['summary', 'course', 'module', 'milestone'], true);
       const access = choice(row.access, ['AVAILABLE', 'LOCKED', 'UNAVAILABLE']);
       const link = action(row.action);
-      requireContent(!link || !['LOCKED', 'UNAVAILABLE'].includes(access), 'Unavailable steps cannot supply an action.');
+      const progress = stateProgress(row);
+      requireContent(!link || (progress.state !== 'UNAVAILABLE'
+        && !['LOCKED', 'UNAVAILABLE'].includes(access)), 'Unavailable steps cannot supply an action.');
       if (kind === 'milestone') requireContent(!text(row.loId), 'A milestone cannot invent a catalog reference.');
       return {
         source: row,
@@ -17,10 +20,10 @@ export default function decorate(block) {
         title: text(row.title, true),
         description: text(row.description),
         loId: kind === 'milestone' ? null : learningObject(row.loId, kind === 'summary' ? 'learningProgram' : 'course', kind !== 'module'),
-        ...stateProgress(row),
+        ...progress,
         access,
         action: link,
-        prerequisites: rich(row.prerequisites, 'learning-prerequisites'),
+        prerequisites: rich(row.prerequisites, 'learning-prerequisites', { preserveText: true }),
       };
     });
     const summaries = items.filter((item) => item.kind === 'summary');
@@ -30,9 +33,11 @@ export default function decorate(block) {
     );
     const steps = items.filter((item) => item.kind !== 'summary');
     if (!steps.length) return null;
-    const content = el(doc, 'div', 'learning-content');
+    const layout = presentation === 'compact-stepper' ? 'compact-stepper' : 'guided-timeline';
+    block.dataset.learningPathPresentation = layout;
+    const content = el(doc, 'div', `learning-content learning-path-content learning-path-layout-${layout}`);
     const render = (item) => {
-      const { article, body } = basicCard(doc, item);
+      const { article, body } = basicCard(doc, item, { preserveText: true });
       article.dataset.stepKind = item.kind;
       body.prepend(chip(doc, {
         summary: 'Learning program', course: 'Course', module: 'Module', milestone: 'Milestone',
@@ -50,7 +55,7 @@ export default function decorate(block) {
       if (item.prerequisites?.textContent.trim()) {
         body.append(el(doc, 'p', 'learning-meta-label', 'Supplied prerequisites'), item.prerequisites);
       }
-      appendActions(doc, body, item.title, [{ link: item.action }]);
+      appendActions(doc, body, item.title, [{ link: item.action }], { preserveText: true });
       return article;
     };
     if (summaries.length) {
@@ -69,4 +74,8 @@ export default function decorate(block) {
     content.append(list);
     return content;
   });
+}
+
+export default function decorate(block) {
+  decorateLearningPath(block, { presentation: getAdaptivePresentation(block, 'learning-path') });
 }

@@ -1,0 +1,55 @@
+@import url('../../styles/premium-hub-blocks.css');
+
+.cohort-discussion-board-simplified .cdbs-title {
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+
+.cohort-discussion-board-simplified .cdbs-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 8px;
+  background: #f8f8f8;
+}
+
+.cohort-discussion-board-simplified :is(.cdbs-avatar-fallback, .cdbs-avatar img) {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(120deg, #ffab91, #ff4d49);
+  color: white;
+  font-size: 12px;
+}
+
+.cohort-discussion-board-simplified .cdbs-content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cohort-discussion-board-simplified .cdbs-subject {
+  font-size: 14px;
+}
+
+.cohort-discussion-board-simplified .cdbs-author {
+  color: #666;
+  font-size: 11px;
+}
+
+.cohort-discussion-board-simplified .cdbs-description {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.cohort-discussion-board-simplified .cdbs-comment-count {
+  font-size: 10px;
+}
+
+.cohort-discussion-board-simplified .cdbs-actions {
+  margin-top: 20px;
+  text-align: center;
+}

@@ -1,6 +1,6 @@
 import { PERSONALIZED_HERO } from './personalized-hero-contract.js';
 import {
-  requireContent, namedFacts, text, number, choice, learningObject, suppliedActions, action,
+  requireContent, namedFacts, text, number, choice, date, learningObject, suppliedActions, action,
 } from './learning-block-utils.js';
 
 export const SUGGESTED_COHORTS = 'suggested-cohorts';
@@ -22,6 +22,12 @@ export const COLLECTION_LABELS = Object.freeze({
   kind: 'Kind',
   loId: 'Learning object ID',
   durationMinutes: 'Duration (minutes)',
+  deliveryFormat: 'Learning format',
+  category: 'Category',
+  duration: 'Duration',
+  cohortStatus: 'Cohort status',
+  startDate: 'Start date',
+  endDate: 'End date',
   state: 'State',
   progressPercent: 'Progress (%)',
 });
@@ -93,18 +99,41 @@ export function readLearningCollection(block, doc = block.ownerDocument) {
   const items = rows.slice(1).map((row) => {
     const [body, facts, actions] = children(row, 'DIV', 3);
     const values = namedFacts(facts, COLLECTION_LABELS);
-    const kind = choice(values.kind, ['course', 'learningProgram'], true);
+    const kind = choice(values.kind, ['course', 'learningProgram', 'cohort'], true);
     const bodyNodes = children(body, null, body.children.length);
     requireContent([1, 2].includes(bodyNodes.length) && bodyNodes[0].tagName === 'H3'
       && (bodyNodes.length === 1 || bodyNodes[1].tagName === 'P'), 'Invalid collection card body.');
     const item = {
-      title: copyText(body.children[0]), kind, loId: learningObject(values.loId, kind),
+      title: copyText(body.children[0]),
+      kind,
+      loId: kind === 'cohort' ? text(values.loId, true) : learningObject(values.loId, kind),
     };
+    if (kind === 'cohort') requireContent(/^cohort:\d{6}$/.test(item.loId), 'Invalid cohort reference.');
     if (body.children[1]) item.description = copyText(body.children[1]);
     requireContent(!ids.has(item.loId), 'Duplicate collection reference.');
     ids.add(item.loId);
     if (values.durationMinutes) {
       item.durationMinutes = number(values.durationMinutes, { required: true });
+    }
+    if (values.deliveryFormat) {
+      item.deliveryFormat = kind === 'cohort' ? text(values.deliveryFormat, true)
+        : choice(values.deliveryFormat, ['On-Demand', 'VILT', 'Instructor-Led', 'Blended'], true);
+    }
+    if (kind === 'cohort') {
+      requireContent(name === RECOMMENDED_LEARNINGS, 'Cohorts are not program paths.');
+      item.cohortStatus = choice(values.cohortStatus, ['UPCOMING', 'IN_PROGRESS'], true);
+      ['category', 'duration'].forEach((field) => {
+        if (values[field]) item[field] = text(values[field], true);
+      });
+      ['startDate', 'endDate'].forEach((field) => {
+        if (values[field]) item[field] = date(values[field], true);
+      });
+      if (item.startDate && item.endDate) {
+        requireContent(item.startDate.raw <= item.endDate.raw, 'Invalid cohort schedule.');
+      }
+    } else {
+      requireContent(['category', 'duration', 'cohortStatus', 'startDate', 'endDate']
+        .every((field) => !values[field]), 'Cohort facts require a cohort.');
     }
     if (name === PERSONALIZED_PATHS) {
       requireContent(kind === 'learningProgram', 'Path cards require learning programs.');
@@ -118,10 +147,13 @@ export function readLearningCollection(block, doc = block.ownerDocument) {
     const links = suppliedActions(actions, 1, doc);
     if (links.action) {
       item.action = action(links.action, doc);
-      requireContent(name === RECOMMENDED_LEARNINGS && kind === 'course'
-        && /^\/course\/\d{6}$/.test(item.action.href)
-        && item.action.label === 'View course', 'Invalid collection destination.');
+      requireContent(name === RECOMMENDED_LEARNINGS && (
+        (kind === 'course' && /^\/course\/\d{6}$/.test(item.action.href) && item.action.label === 'View course')
+        || (kind === 'cohort' && item.action.href === `/cohort/${item.loId.slice('cohort:'.length)}`
+          && item.action.label === 'View cohort')
+      ), 'Invalid collection destination.');
     }
+    if (kind === 'cohort') requireContent(item.action, 'Cohort recommendations require a destination.');
     return item;
   });
   return { heading: header.title, notice: header.description, items };

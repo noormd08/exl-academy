@@ -290,6 +290,17 @@ main > .mock-my-hub-shell {
   color: var(--exl-dashboard-error);
 }
 
+.cohort-poc-notice {
+  margin: 0 0 16px;
+  border: 1px solid var(--exl-dashboard-border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--exl-dashboard-warning-bg, #fff4d8);
+  color: var(--exl-dashboard-warning-text, #72520c);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .mock-learner-skeleton {
   display: none;
 }

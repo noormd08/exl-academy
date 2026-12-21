@@ -46,3 +46,38 @@
   border-style: dashed;
   box-shadow: none;
 }
+
+.learning-path .learning-path-layout-compact-stepper .learning-path-steps {
+  gap: 8px;
+  padding-inline-start: 18px;
+}
+
+.learning-path .learning-path-layout-compact-stepper .learning-path-steps .learning-card-body {
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.mock-my-hub-shell .learning-path .learning-path-content .learning-path-steps {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--exl-learning-grid-gap);
+  margin: 0 0 0 12px;
+  border-inline-start: 2px solid var(--exl-learning-color-border);
+  padding-inline-start: 24px;
+}
+
+.mock-my-hub-shell .learning-path .learning-path-content .learning-path-summary {
+  margin-bottom: 24px;
+}
+
+.mock-my-hub-shell .learning-path .learning-path-content .learning-path-summary::before {
+  display: none;
+}
+
+.mock-my-hub-shell .learning-path .learning-path-layout-compact-stepper .learning-path-steps {
+  gap: 8px;
+  padding-inline-start: 18px;
+}
+
+.mock-my-hub-shell .learning-path .learning-path-layout-compact-stepper .learning-path-steps .learning-card-body {
+  padding: 14px 16px;
+}

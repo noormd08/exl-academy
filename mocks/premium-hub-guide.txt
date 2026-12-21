@@ -1,0 +1,5 @@
+SYNTHETIC LOCAL DEMO RESOURCE
+
+This file demonstrates the reconstructed Cohort resources download interaction.
+It is not a production course resource, enrollment record or access entitlement.
+Production resources require an authenticated resource adapter.

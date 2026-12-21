@@ -3,6 +3,10 @@ import { resolveApiOrigin } from './api-config.js';
 import { LEARNING_BLOCKS } from './learning-blocks.js';
 import { pageContext } from './page-context.js';
 import GUIDE_DEMO_PROFILES from './guide-demo-profiles.js';
+import {
+  COHORT_PRESENTATION_CAPABILITY, validateCohortCandidates, normalizeCohortPresentation,
+} from './cohort-presentation.js';
+import { ADAPTIVE_CAPABILITIES, normalizeAdaptiveHandoff } from './adaptive-presentation.js';
 
 const ROLES = Object.freeze(['business-user', 'developer', 'administrator', 'business-leader']);
 const BLOCKS = Object.freeze([
@@ -22,14 +26,21 @@ export class GuideRetryableError extends MockLearnerPageError {
 }
 
 export default async function requestGuideStream(learnerId, {
-  signal, fetchImpl = fetch, onSection,
+  signal, fetchImpl = fetch, onSection, mode,
+  adaptiveCohorts = false, adaptiveLearning = false, onCohortCandidates, stream = true,
+  requestId, previewSession,
 } = {}) {
   requireStream(ROLE_DEMO_LEARNERS.some(({ id }) => id === learnerId)
     && Object.hasOwn(GUIDE_DEMO_PROFILES, learnerId) && typeof onSection === 'function');
+  requireStream(mode === undefined && typeof stream === 'boolean'
+    && typeof adaptiveCohorts === 'boolean' && typeof adaptiveLearning === 'boolean'
+    && (previewSession === undefined || (typeof previewSession === 'string' && stream
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(previewSession)))
+    && (requestId === undefined || /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId)));
   const origin = resolveApiOrigin();
   let response;
   try {
-    response = await fetchImpl(`${origin}/api/generate`, {
+    response = await fetchImpl(`${origin}/api/generate${requestId ? `?requestId=${requestId}` : ''}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -37,7 +48,14 @@ export default async function requestGuideStream(learnerId, {
         query: DEFAULT_FOR_YOU_QUERY,
         profile: GUIDE_DEMO_PROFILES[learnerId],
         context: pageContext.getHistory(learnerId),
-        stream: true,
+        stream,
+        ...(previewSession === undefined ? {} : { previewSession }),
+        ...((adaptiveCohorts || adaptiveLearning) ? {
+          capabilities: [
+            ...(adaptiveCohorts ? [COHORT_PRESENTATION_CAPABILITY] : []),
+            ...(adaptiveLearning ? ADAPTIVE_CAPABILITIES : []),
+          ],
+        } : {}),
       }),
       cache: 'no-store',
       signal,
@@ -46,25 +64,45 @@ export default async function requestGuideStream(learnerId, {
     if (signal?.aborted || error.name === 'AbortError') throw error;
     throw new MockLearnerPageError('Unable to reach the local page service.');
   }
-  if (!response.ok && response.status === 400) {
-    let error;
-    try { error = await response.json(); } catch { throw new MockLearnerPageError('The guide service returned invalid JSON.'); }
-    if (error?.code === 'SYNTHETIC_PROFILE_MISMATCH') {
+  let failure;
+  if (!response.ok) {
+    try { failure = await response.json(); } catch { throw new MockLearnerPageError('The guide service returned invalid JSON.'); }
+    if (failure?.code === 'SYNTHETIC_PROFILE_MISMATCH') {
       throw new MockLearnerPageError('The learner profile is out of sync. Update the profile.');
     }
   }
-  requireStream(response.ok && response.body, 'The guide generation service is unavailable.');
-  const reader = response.body.getReader();
+  requireStream(response.ok ? response.body : adaptiveCohorts && !stream
+    && Array.isArray(failure?.events), 'The guide generation service is unavailable.');
+  const reader = response.ok ? response.body.getReader() : null;
   const decoder = new TextDecoder();
   const seen = new Set();
   let buffer = '';
   let done = false;
   let role;
   let finishedReading = false;
+  let cohortCandidates = null;
   async function processLine(line) {
     let event;
     try { event = JSON.parse(line); } catch { throw new MockLearnerPageError('The guide stream returned invalid JSON.'); }
     requireStream(event && typeof event === 'object' && !done);
+    if (event.type === 'cohort-candidates') {
+      requireStream(adaptiveCohorts && cohortCandidates === null && seen.size === 0
+        && Object.keys(event).sort().join(',') === 'block,items,type,version'
+        && event.block === 'suggested-cohorts' && event.version === 1);
+      cohortCandidates = validateCohortCandidates(event.items);
+      await onCohortCandidates?.(structuredClone(cohortCandidates));
+      return;
+    }
+    if (Object.hasOwn(event, 'cohortPresentation')) {
+      requireStream(adaptiveCohorts && event.type === 'section'
+        && event.block === 'suggested-cohorts' && cohortCandidates !== null);
+      const metadata = event.cohortPresentation;
+      event.cohortPresentation = normalizeCohortPresentation(metadata, cohortCandidates);
+    }
+    if (Object.hasOwn(event, 'adaptivePresentation')) {
+      event.adaptivePresentation = adaptiveLearning && event.type === 'section'
+        ? normalizeAdaptiveHandoff(event.block, event.adaptivePresentation) : null;
+    }
     if (event.type === 'error') {
       if (event.code === 'GEMINI_TEMPORARILY_UNAVAILABLE') {
         throw new GuideRetryableError('AI page generation is temporarily unavailable. Please retry.');
@@ -117,6 +155,15 @@ export default async function requestGuideStream(learnerId, {
     await onSection(event);
   }
   try {
+    if (!response.ok) {
+      for (let index = 0; index < failure.events.length; index += 1) {
+        const event = failure.events[index];
+        requireStream(['cohort-candidates', 'section'].includes(event?.type));
+        // eslint-disable-next-line no-await-in-loop
+        await processLine(JSON.stringify(event));
+      }
+      throw new MockLearnerPageError('The guide generation service failed. Please retry.');
+    }
     let end = false;
     while (!end) {
       // eslint-disable-next-line no-await-in-loop
@@ -140,9 +187,14 @@ export default async function requestGuideStream(learnerId, {
     if (buffer.trim()) await processLine(buffer);
     requireStream(done, 'The guide stream ended before generation completed.');
     finishedReading = true;
-    return { role };
+    return { role, ...(cohortCandidates === null ? {} : { cohortCandidates }) };
   } finally {
-    if (!finishedReading) await reader.cancel();
-    reader.releaseLock();
+    if (reader) {
+      try {
+        if (!finishedReading) await reader.cancel();
+      } finally {
+        reader.releaseLock();
+      }
+    }
   }
 }

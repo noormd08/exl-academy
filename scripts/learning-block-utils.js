@@ -233,11 +233,11 @@ function cloneRich(node, doc, skip = null, display = false) {
   return instrument(node, copy);
 }
 
-export function rich(cell, className = '') {
+export function rich(cell, className = '', { preserveText = false } = {}) {
   if (!cell) return null;
   const container = el(cell.ownerDocument, 'div', className);
   [...cell.childNodes].forEach((node) => {
-    container.append(cloneRich(node, cell.ownerDocument, null, true));
+    container.append(cloneRich(node, cell.ownerDocument, null, !preserveText));
   });
   return instrument(cell, container);
 }
@@ -378,6 +378,7 @@ function readItem(row, cells, name) {
   const [content, facts, third, actions] = cells;
   const heading = suppliedHeading(content, 'h3');
   const title = el(row.ownerDocument, 'div', '', heading.textContent.trim());
+  if (name === 'learning-path') title.textContent = heading.textContent.trim();
   instrument(heading, title);
   const description = el(row.ownerDocument, 'div');
   [...content.childNodes].forEach((node) => {
@@ -496,12 +497,13 @@ export function appendProgress(doc, target, value, raw, label, state = null) {
   target.append(group);
 }
 
-export function appendActions(doc, target, title, actions) {
+export function appendActions(doc, target, title, actions, { preserveText = false } = {}) {
   const available = actions.filter(({ link }) => link !== null);
   if (!available.length) return;
   const group = el(doc, 'div', 'learning-actions');
   available.forEach(({ link, variant = 'secondary' }) => {
     const anchor = el(doc, 'a', `button ${variant}`, link.label);
+    if (preserveText) anchor.textContent = link.label;
     anchor.setAttribute('href', link.href);
     anchor.setAttribute('aria-label', `${link.label}: ${title}`);
     instrument(link.cell, anchor);
@@ -511,17 +513,19 @@ export function appendActions(doc, target, title, actions) {
   target.append(group);
 }
 
-export function basicCard(doc, item) {
+export function basicCard(doc, item, { preserveText = false } = {}) {
   const article = el(doc, 'article', 'learning-card');
   article.dataset.learningItem = 'true';
   if (item.loId) article.dataset.loId = item.loId;
   moveInstrumentation(item.source.row, article);
   const body = el(doc, 'div', 'learning-card-body');
   const title = el(doc, 'h3', 'learning-card-title', item.title);
+  if (preserveText) title.textContent = item.title;
   instrument(item.source.title || item.source.skill || item.source.category, title);
   body.append(title);
   if (item.description) {
     const description = el(doc, 'p', 'learning-description', item.description);
+    if (preserveText) description.textContent = item.description;
     body.append(instrument(item.source.description, description));
   }
   article.append(body);

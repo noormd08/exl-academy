@@ -371,6 +371,70 @@ describePocSuite('default learning collection carousels', () => {
     disposeCollection(block);
   });
 
+  test('mixed recommendations retain cohort details, course formats and selected order', () => {
+    const cohort = {
+      kind: 'cohort',
+      loId: 'cohort:168938',
+      title: 'Synthetic cohort',
+      description: 'Source-backed cohort description.',
+      category: 'Technology',
+      duration: '7 weeks',
+      deliveryFormat: 'Blended',
+      cohortStatus: 'IN_PROGRESS',
+      startDate: '2026-11-02',
+      endDate: '2026-12-18',
+      action: { href: '/cohort/168938', label: 'View cohort' },
+    };
+    const items = [
+      { ...course, deliveryFormat: 'VILT' },
+      cohort,
+      {
+        ...course,
+        loId: 'course:demo-v2-another',
+        title: 'On-demand course',
+        deliveryFormat: 'On-Demand',
+        action: { href: '/course/270002', label: 'View course' },
+      },
+    ];
+    const { block } = fixture(RECOMMENDED_LEARNINGS, items);
+    const parsed = readLearningCollection(block).items;
+    assert.deepEqual(parsed.map((item) => item.loId), items.map((item) => item.loId));
+    assert.equal(parsed[1].startDate.raw, cohort.startDate);
+    assert.equal(parsed[1].endDate.raw, cohort.endDate);
+    decorateCollection(block);
+    assert.equal(verifyLearningCollection(block), true);
+    assert.deepEqual(block.querySelectorAll('a').map((link) => link.getAttribute('href')), [
+      '/course/270001', '/cohort/168938', '/course/270002',
+    ]);
+    ['Cohort', 'VILT', 'On-Demand', '7 weeks', 'Technology', 'Nov 2, 2026'].forEach((value) => {
+      assert.equal(block.textContent.includes(value), true);
+    });
+    disposeCollection(block);
+  });
+
+  test('cohort recommendations accept missing optional facts and reject unsafe or mismatched links', () => {
+    const cohort = {
+      kind: 'cohort',
+      loId: 'cohort:168938',
+      title: 'Synthetic cohort',
+      cohortStatus: 'UPCOMING',
+      action: { href: '/cohort/168938', label: 'View cohort' },
+    };
+    const { block } = fixture(RECOMMENDED_LEARNINGS, [cohort]);
+    assert.doesNotThrow(() => readLearningCollection(block));
+    decorateCollection(block);
+    assert.equal(block.querySelector('a').getAttribute('href'), '/cohort/168938');
+    disposeCollection(block);
+    [
+      { ...cohort, action: { href: '/cohort/168937', label: 'View cohort' } },
+      { ...cohort, action: { href: 'https://example.com/cohort/168938', label: 'View cohort' } },
+      { ...cohort, kind: 'other' },
+      { ...cohort, action: undefined },
+    ].forEach((item) => {
+      assert.throws(() => readLearningCollection(fixture(RECOMMENDED_LEARNINGS, [item]).block));
+    });
+  });
+
   test('accepts the backend collection notices and rejects a different notice', () => {
     [
       [RECOMMENDED_LEARNINGS, course, 'Catalog suggestions based on available profile or browsing signals; not enrollments.'],
@@ -1807,7 +1871,7 @@ describePocSuite('learning-blocks.test.mjs', () => {
     const block = decorate('learning-path', [{ ...records[0], progressPercent: '17.125' }, records[4], records[1]]);
     assert.deepEqual(
       block.querySelector('ol').querySelectorAll('h3').map((node) => node.textContent),
-      [records[4].title, records[1].title].map(pocModule21.cleanDisplayCopy),
+      [records[4].title, records[1].title],
     );
     assert.equal(block.querySelector('.learning-path-summary').querySelector('progress').getAttribute('value'), '17.125');
     assert.equal(block.querySelector('ol').getAttribute('tabindex'), '0');
@@ -2585,6 +2649,21 @@ describePocSuite('mock-learner-page.test.mjs', () => {
       .some((node) => node.classList.contains('mock-learner-page-controls')), false);
     assert.equal(pageResults(main).children[0].children[0].className, PERSONALIZED_HERO);
     assert.equal(pageResults(main).children[1].children[0].textContent, 'Skills development');
+  });
+
+  test('the removed context guide mode reports an error instead of loading another page', async () => {
+    window.location = new URL('http://localhost:3000/for-you?mockLearnerPage=1&contextGuide=1&learner=DEMO_USER_012');
+    const main = document.createElement('main');
+    const requestPage = () => { throw new Error('Unexpected page request'); };
+    const controller = await initMockLearnerPage(main, {
+      requestPage,
+      prepareAssets: async () => ({ decorate: async () => {}, dispose: () => {} }),
+    });
+    await controller.ready;
+    assert.equal(main.dataset.mockLearnerState, 'error');
+    const alert = pageControls(main).querySelectorAll('*').find((node) => node.attributes
+      .some(({ name, value }) => name === 'role' && value === 'alert'));
+    assert.match(alert.textContent, /Context guide mode is no longer available/);
   });
 
   test('guide stream keeps source headings and does not display generated editorial text', async () => {

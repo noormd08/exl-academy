@@ -67,6 +67,11 @@ export function isMockLearnerPageEnabled(location) {
     && params.get('mockLearnerPage') === '1' && params.get('mockForYou') !== '1';
 }
 
+export function isCohortPocEnabled(location) {
+  if (!isMockLearnerPageEnabled(location)) return false;
+  return new URLSearchParams(location.search).get('cohortPoc') === '1';
+}
+
 export function validateMockLearnerPage(response) {
   requirePage(hasFields(response, ['schemaVersion', 'demoOnly', 'source', 'defaultPlan', 'optionalPlan', 'layoutPlan', 'sections', 'omittedSections'])
     && response.schemaVersion === 4 && response.demoOnly === true && response.source === 'synthetic-demo'

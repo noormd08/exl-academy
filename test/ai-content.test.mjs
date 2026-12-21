@@ -158,6 +158,7 @@ test('guide stream sends one generation request and accepts the backend-resolved
         controller.close();
       },
     });
+
     const fetchImpl = async (url, options) => {
       calls.push({ url, options });
       return { ok: true, body };
@@ -177,6 +178,16 @@ test('guide stream sends one generation request and accepts the backend-resolved
     assert.equal(sent.context.schemaVersion, 1);
     assert.ok(Array.isArray(sent.context.pages));
   }));
+});
+
+test('guide stream rejects the removed context mode before fetching', async () => {
+  let fetched = false;
+  await assert.rejects(requestGuideStream('DEMO_USER_012', {
+    mode: 'context-v1',
+    fetchImpl: async () => { fetched = true; },
+    onSection: async () => {},
+  }));
+  assert.equal(fetched, false);
 });
 
 test('guide stream reports a stale demo profile without starting the stream', async () => {

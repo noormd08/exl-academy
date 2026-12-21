@@ -18,6 +18,15 @@
   line-height: 1.3;
 }
 
+.suggested-cohorts .suggested-cohorts-result-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .suggested-cohorts .suggested-cohorts-notice,
 .suggested-cohorts .suggested-cohorts-meta {
   color: var(--dark-color, #505050);
@@ -132,7 +141,9 @@
 }
 
 .suggested-cohorts .suggested-cohorts-media {
+  position: relative;
   display: grid;
+  box-sizing: border-box;
   aspect-ratio: 1;
   place-items: center;
   border-radius: 4px;
@@ -232,10 +243,6 @@
   outline-offset: 3px;
 }
 
-.suggested-cohorts [hidden] {
-  display: none;
-}
-
 @media (forced-colors: active) {
   .suggested-cohorts .suggested-cohorts-card,
   .suggested-cohorts .suggested-cohorts-status,
@@ -255,4 +262,340 @@
     outline: 2px solid highlight;
     outline-offset: -4px;
   }
+}
+
+.suggested-cohorts.suggested-cohorts-adaptive,
+.suggested-cohorts.suggested-cohorts-loading {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1248px;
+  margin-inline: auto;
+  border-radius: 16px;
+  padding: 40px 24px;
+  background: var(--exl-dashboard-surface, #fff);
+}
+
+.suggested-cohorts-adaptive :is(h2, h3),
+.suggested-cohorts-loading h2 {
+  font-family: var(--body-font-family, roboto, sans-serif);
+}
+
+.suggested-cohorts-adaptive h2,
+.suggested-cohorts-loading h2 {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.suggested-cohorts .suggested-cohorts-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggested-cohorts-adaptive .suggested-cohorts-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.suggested-cohorts .suggested-cohorts-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.suggested-cohorts.suggested-cohorts-adaptive .suggested-cohorts-card-link {
+  display: block;
+  max-width: 100%;
+  min-height: 44px;
+  align-content: center;
+}
+
+.suggested-cohorts .suggested-cohorts-image-link {
+  display: block;
+  flex: none;
+  min-width: 0;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.suggested-cohorts-adaptive .suggested-cohorts-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 588 / 300;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--light-color, #f3f3f3);
+}
+
+.suggested-cohorts .suggested-cohorts-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.suggested-cohorts-adaptive .suggested-cohorts-image-fallback {
+  border: 1px solid var(--exl-dashboard-border, #e1e1e1);
+}
+
+.suggested-cohorts-adaptive .suggested-cohorts-icon {
+  width: 40px;
+  height: 40px;
+  background: var(--dark-color, #737373);
+  opacity: 0.6;
+}
+
+.suggested-cohorts-adaptive .suggested-cohorts-status {
+  border-radius: 12px;
+  padding: 3px 10px;
+  background: var(--text-color, #222);
+  color: var(--background-color, #fff);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.suggested-cohorts-adaptive .suggested-cohorts-meta {
+  font-size: 13px;
+}
+
+.suggested-cohorts-adaptive .suggested-cohorts-description {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.suggested-cohorts .suggested-cohorts-card-featured {
+  grid-row: span 3;
+}
+
+.suggested-cohorts .suggested-cohorts-card-featured .suggested-cohorts-media {
+  aspect-ratio: 588 / 330;
+}
+
+.suggested-cohorts .suggested-cohorts-card-featured h3,
+.suggested-cohorts .suggested-cohorts-card-wide-pair h3 {
+  font-size: 22px;
+}
+
+.suggested-cohorts .suggested-cohorts-card-supporting,
+.suggested-cohorts .suggested-cohorts-card-compact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 176px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.suggested-cohorts .suggested-cohorts-card-compact-grid {
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+}
+
+.suggested-cohorts :is(.suggested-cohorts-card-supporting, .suggested-cohorts-card-compact-grid) .suggested-cohorts-media {
+  aspect-ratio: 200 / 128;
+}
+
+.suggested-cohorts .suggested-cohorts-spotlight {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.suggested-cohorts .suggested-cohorts-card-spotlight {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--light-color, #f5f5f5);
+}
+
+.suggested-cohorts .suggested-cohorts-card-spotlight .suggested-cohorts-media {
+  height: 100%;
+  min-height: 340px;
+  aspect-ratio: 600 / 340;
+  border-radius: 0;
+}
+
+.suggested-cohorts .suggested-cohorts-card-spotlight .suggested-cohorts-content {
+  justify-content: center;
+  gap: 16px;
+  padding: 32px;
+}
+
+.suggested-cohorts .suggested-cohorts-card-spotlight h3 {
+  font-size: 26px;
+}
+
+.suggested-cohorts a.suggested-cohorts-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin-top: 8px;
+  border: 1px solid var(--text-color, #222);
+  border-radius: 24px;
+  padding: 8px 24px;
+  background: var(--text-color, #222);
+  color: var(--background-color, #fff);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.suggested-cohorts a.suggested-cohorts-action:hover {
+  background: var(--dark-color, #505050);
+  text-decoration: underline;
+}
+
+.suggested-cohorts .suggested-cohorts-comparison {
+  max-width: 100%;
+  margin-top: 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.suggested-cohorts .suggested-cohorts-table {
+  width: 100%;
+  min-width: 700px;
+  border: 1px solid var(--exl-dashboard-border, #e1e1e1);
+  border-spacing: 0;
+  border-radius: 12px;
+  table-layout: fixed;
+}
+
+.suggested-cohorts .suggested-cohorts-table :is(th, td) {
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--exl-dashboard-border, #e1e1e1);
+  padding: 16px 20px;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.suggested-cohorts .suggested-cohorts-table tbody th {
+  background: var(--light-color, #fafafa);
+}
+
+.suggested-cohorts .suggested-cohorts-table th:first-child {
+  width: 19%;
+  font-weight: 700;
+}
+
+.suggested-cohorts .suggested-cohorts-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.suggested-cohorts .suggested-cohorts-card-comparison .suggested-cohorts-media {
+  aspect-ratio: 260 / 140;
+}
+
+.suggested-cohorts .suggested-cohorts-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.suggested-cohorts .suggested-cohorts-skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #ececec 25%, #f5f5f5 50%, #ececec 75%);
+  background-size: 200% 100%;
+}
+
+.suggested-cohorts .suggested-cohorts-skeleton-media {
+  width: 100%;
+  aspect-ratio: 588 / 330;
+}
+
+.suggested-cohorts .suggested-cohorts-card-supporting .suggested-cohorts-skeleton-media {
+  aspect-ratio: 176 / 112;
+}
+
+.suggested-cohorts .suggested-cohorts-skeleton-line {
+  width: 70%;
+  height: 20px;
+  margin-top: 12px;
+}
+
+.suggested-cohorts .suggested-cohorts-skeleton-line:last-child {
+  width: 45%;
+  height: 14px;
+}
+
+@media (width <= 1100px) {
+  .suggested-cohorts :is(.suggested-cohorts-card-supporting, .suggested-cohorts-card-compact-grid) {
+    grid-template-columns: minmax(0, 128px) minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (width <= 900px) {
+  .suggested-cohorts .suggested-cohorts-card-spotlight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .suggested-cohorts .suggested-cohorts-card-spotlight .suggested-cohorts-media {
+    min-height: 0;
+  }
+}
+
+@media (width <= 700px) {
+  .suggested-cohorts.suggested-cohorts-adaptive,
+  .suggested-cohorts.suggested-cohorts-loading {
+    padding: 24px 16px;
+  }
+
+  .suggested-cohorts .suggested-cohorts-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .suggested-cohorts .suggested-cohorts-card-featured {
+    grid-row: auto;
+  }
+
+  .suggested-cohorts .suggested-cohorts-card-spotlight .suggested-cohorts-content {
+    padding: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .suggested-cohorts .suggested-cohorts-skeleton {
+    animation: suggested-cohorts-shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes suggested-cohorts-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (forced-colors: active) {
+  .suggested-cohorts-adaptive .suggested-cohorts-status,
+  .suggested-cohorts a.suggested-cohorts-action {
+    border: 1px solid canvastext;
+    background: canvas;
+    color: canvastext;
+  }
+
+  .suggested-cohorts .suggested-cohorts-skeleton {
+    border: 1px solid canvastext;
+    background: canvas;
+  }
+}
+
+.suggested-cohorts [hidden] {
+  display: none;
 }

@@ -1,5 +1,6 @@
 import {
   DEMO_LEARNERS, ROLE_DEMO_LEARNERS, MockLearnerPageError, isMockLearnerPageEnabled,
+  isCohortPocEnabled,
   requestMockLearnerPage, validateMockLearnerPage, validateAiContentPage, parseMockEdsSection,
 } from './mock-learner-page-api.js';
 import {
@@ -7,9 +8,14 @@ import {
 } from './ai-content.js';
 import { cleanDisplayCopy } from './learning-block-utils.js';
 import requestGuideStream, { GuideRetryableError } from './guide-stream.js';
+import { bindAdaptiveHandoff } from './adaptive-presentation.js';
 import prepareLocalEdsAssets from './mock-learner-eds.js';
 import createMockMyHubShell from './mock-my-hub-shell.js';
 import { pageContext } from './page-context.js';
+import {
+  bindCohortHandoff, validateCohortCandidates,
+  createCohortLoadingSection,
+} from './cohort-presentation.js';
 
 const instances = new WeakMap();
 const OPTIONAL_BLOCK_WIDTHS = Object.freeze({
@@ -77,16 +83,39 @@ function groupAdjacentAiSections(staging, doc) {
 async function mount(main, dependencies) {
   if (!isMockLearnerPageEnabled(window.location)) throw new Error('Page integration is local opt-in only.');
   const doc = main.ownerDocument || document;
+  const cohortPoc = isCohortPocEnabled(window.location);
   const prepareAssets = dependencies.prepareAssets || (() => (
-    prepareLocalEdsAssets({ decorateMain: dependencies.decorateMain })
+    prepareLocalEdsAssets({
+      decorateMain: dependencies.decorateMain,
+      ...(cohortPoc ? {
+        decorateSuggestedCohorts: async (module, block) => {
+          const { createCohortPocResolver } = await import('./cohort-poc-metadata.js');
+          module.createSuggestedCohortsDecorator(createCohortPocResolver())(block);
+        },
+      } : {}),
+    })
   ));
   const requestPage = dependencies.requestPage || requestMockLearnerPage;
   const requestStream = dependencies.requestStream || requestGuideStream;
   const parseSection = dependencies.parseSection || parseMockEdsSection;
   const aiMode = new URLSearchParams(window.location.search).get('aiContent') === '1';
-  const guideMode = new URLSearchParams(window.location.search).get('guideStream') === '1';
+  const guideStream = new URLSearchParams(window.location.search).get('guideStream');
+  const guideMode = ['0', '1'].includes(guideStream);
   const controls = element(doc, 'div', '', 'section mock-learner-page-controls');
   controls.dataset.sectionStatus = 'loaded';
+  const cohortPocNotice = cohortPoc
+    ? element(
+      doc,
+      'p',
+      'Synthetic POC metadata: mock cohort images and product associations only.',
+      'cohort-poc-notice',
+    )
+    : null;
+  if (cohortPocNotice) {
+    cohortPocNotice.setAttribute('role', 'note');
+    const pocLabel = 'Synthetic POC metadata: ';
+    cohortPocNotice.textContent = `${pocLabel}mock cohort images and product associations only.`;
+  }
   const wrapper = element(doc, 'div', '', 'default-content-wrapper');
   const status = element(doc, 'p', 'Planning your learner page...');
   status.setAttribute('role', 'status');
@@ -126,11 +155,14 @@ async function mount(main, dependencies) {
     assets?.dispose?.(results);
     results.replaceChildren();
   }
-  function fail(message) {
-    clearResults();
-    setGreeting();
+  function fail(message, preserve = false) {
+    if (!preserve) {
+      clearResults();
+      setGreeting();
+    }
     main.dataset.mockLearnerState = 'error';
     main.setAttribute('aria-busy', 'false');
+    if (preserve) skeleton.hidden = true;
     status.setAttribute('role', 'alert');
     status.textContent = cleanDisplayCopy(message);
     retry.hidden = false;
@@ -149,12 +181,18 @@ async function mount(main, dependencies) {
     if (!content.contains(controls)) content.prepend(controls);
     wrapper.replaceChildren(status, skeleton, retry);
     retry.hidden = true;
+    skeleton.hidden = false;
     main.dataset.mockLearnerState = 'loading';
     main.setAttribute('aria-busy', 'true');
     status.setAttribute('role', 'status');
     status.textContent = 'Planning your learner page...';
     let staging;
+    let cohortCandidates = null;
+    let cohortLoading;
     try {
+      if (new URLSearchParams(window.location.search).get('contextGuide') === '1') {
+        throw new MockLearnerPageError('Context guide mode is no longer available.');
+      }
       const learners = (aiMode || guideMode) ? ROLE_DEMO_LEARNERS : DEMO_LEARNERS;
       if (!learners.some(({ id }) => id === learnerId)) {
         throw new MockLearnerPageError('Unknown or missing learner. Provide a valid learner ID in the URL.');
@@ -170,10 +208,23 @@ async function mount(main, dependencies) {
       if (current !== generation) return;
       if (guideMode) {
         let receivedSection = false;
+        const guideSections = new Map();
+        const attemptBlocks = new Set();
         const onSection = async (event) => {
           if (current !== generation || signal.aborted) return;
           staging = doc.createElement('div');
           const node = parseSection(event, doc);
+          if (['continue-learning', 'recommended-learning', 'learning-path'].includes(event.block)) {
+            bindAdaptiveHandoff(node.querySelector(`.${event.block}`), event.block, event.adaptivePresentation);
+          }
+          if (event.block === 'suggested-cohorts' && cohortCandidates !== null) {
+            bindCohortHandoff(
+              node.querySelector('.suggested-cohorts'),
+              cohortCandidates,
+              event.cohortPresentation,
+              { requireSelection: true },
+            );
+          }
           node.dataset.composition = 'ai-selected';
           node.dataset.layoutWidth = OPTIONAL_BLOCK_WIDTHS[event.block] || 'full';
           staging.append(node);
@@ -183,7 +234,21 @@ async function mount(main, dependencies) {
             staging = null;
             return;
           }
-          results.append(...staging.children);
+          const nodes = [...staging.children];
+          const previous = guideSections.get(event.block);
+          if (previous) {
+            const siblings = [...results.children];
+            const index = siblings.indexOf(previous[0]);
+            previous.forEach((sectionNode) => assets.dispose?.(sectionNode));
+            siblings.splice(index, previous.length, ...nodes);
+            results.replaceChildren(...siblings);
+          } else results.append(...nodes);
+          if (event.block === 'suggested-cohorts') {
+            cohortLoading?.remove();
+            cohortLoading = null;
+          } else if (cohortLoading) results.append(cohortLoading);
+          guideSections.set(event.block, nodes);
+          attemptBlocks.add(event.block);
           staging = null;
           if (!receivedSection) {
             controls.remove();
@@ -194,18 +259,42 @@ async function mount(main, dependencies) {
           if (greeting) setGreeting(greeting.textContent);
           status.textContent = 'Loading personalized sections...';
         };
+        const onCohortCandidates = (items) => {
+          if (current === generation && !signal.aborted) {
+            cohortCandidates = validateCohortCandidates(items);
+            if (items.length && !cohortLoading && !guideSections.has('suggested-cohorts')) {
+              cohortLoading = createCohortLoadingSection(doc);
+              results.append(cohortLoading);
+              skeleton.remove();
+            } else if (!items.length) {
+              cohortLoading?.remove();
+              cohortLoading = null;
+            }
+          }
+        };
         for (let attempt = 0; attempt < 2; attempt += 1) {
           receivedSection = false;
+          attemptBlocks.clear();
           try {
             // eslint-disable-next-line no-await-in-loop
-            await requestStream(learnerId, { signal, onSection });
+            await requestStream(learnerId, {
+              signal,
+              onSection,
+              stream: guideStream !== '0',
+              adaptiveCohorts: true,
+              adaptiveLearning: true,
+              onCohortCandidates,
+            });
             break;
           } catch (error) {
-            if (!(error instanceof GuideRetryableError) || attempt || signal.aborted
-              || current !== generation) throw error;
-            clearResults();
-            setGreeting();
-            content.prepend(controls);
+            if (!(error instanceof GuideRetryableError)
+              || attempt || signal.aborted || current !== generation) throw error;
+            if (cohortCandidates === null) {
+              clearResults();
+              guideSections.clear();
+              setGreeting();
+              content.prepend(controls);
+            }
             status.textContent = 'Page generation needs another attempt. Retrying...';
             // eslint-disable-next-line no-await-in-loop
             await (dependencies.waitForGuideRetry || waitForGuideRetry)(signal);
@@ -213,6 +302,20 @@ async function mount(main, dependencies) {
           }
         }
         if (current !== generation || signal.aborted) return;
+        cohortLoading?.remove();
+        cohortLoading = null;
+        if (cohortCandidates !== null) {
+          guideSections.forEach((nodes, block) => {
+            if (!attemptBlocks.has(block)) {
+              nodes.forEach((node) => assets.dispose?.(node));
+            }
+          });
+          const orderedNodes = [...attemptBlocks].flatMap((block) => guideSections.get(block));
+          results.replaceChildren(
+            ...(cohortPocNotice ? [cohortPocNotice] : []),
+            ...orderedNodes,
+          );
+        }
         main.dataset.mockLearnerState = 'ready';
         main.setAttribute('aria-busy', 'false');
         controls.remove();
@@ -247,7 +350,11 @@ async function mount(main, dependencies) {
         ? `${noticeRole}${noticeStatus}. Other sections use source-backed data.`
         : '';
       const notice = aiContent ? element(doc, 'p', noticeText, 'ai-content-mode-notice') : null;
-      results.replaceChildren(...(notice ? [notice, ...staging.children] : staging.children));
+      results.replaceChildren(...[
+        ...(cohortPocNotice ? [cohortPocNotice] : []),
+        ...(notice ? [notice] : []),
+        ...staging.children,
+      ]);
       const greeting = results.querySelector('.personalized-hero-header > h1');
       if (greeting) setGreeting(greeting.textContent);
       main.dataset.mockLearnerState = response.sections.length ? 'ready' : 'empty';
@@ -260,9 +367,16 @@ async function mount(main, dependencies) {
     } catch (error) {
       if (staging) assets?.dispose?.(staging);
       if (current !== generation || signal.aborted) return;
+      cohortLoading?.remove();
+      cohortLoading = null;
       // eslint-disable-next-line no-console
       console.warn('[mock-learner-page] Page generation or decoration unavailable.');
-      fail(error instanceof MockLearnerPageError ? error.message : 'Unable to load the page. Please retry.');
+      const failureMessage = error instanceof MockLearnerPageError
+        ? error.message : 'Unable to load the page. Please retry.';
+      fail(
+        failureMessage,
+        cohortCandidates !== null && results.children.length > 0,
+      );
       if (retryHadFocus && doc.activeElement === doc.body) retry.focus();
     }
   }

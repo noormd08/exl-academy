@@ -1,0 +1,8 @@
+FICTIONAL CLOUD ADMINISTRATION PRACTICE WORKBOOK
+
+1. Draw a service boundary and its network dependencies.
+2. Review an imaginary least-privilege permission policy.
+3. Compare equivalent cloud service responsibilities.
+4. List validation and rollback gates for a delivery pipeline.
+
+Local demonstration only. No cloud account, credentials or permissions are supplied.

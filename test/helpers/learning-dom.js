@@ -102,14 +102,34 @@ class TestElement {
     }
   }
 
+  replaceWith(...nodes) {
+    if (!this.parentElement) return;
+    const parent = this.parentElement;
+    const index = parent.childNodes.indexOf(this);
+    nodes.forEach((node) => {
+      if (node?.nodeType && node.parentElement) {
+        node.parentElement.childNodes.splice(node.parentElement.childNodes.indexOf(node), 1);
+      }
+    });
+    parent.childNodes.splice(index, 1, ...nodes);
+    nodes.forEach((node) => {
+      if (node?.nodeType) node.parentElement = parent;
+    });
+    this.parentElement = null;
+  }
+
   addEventListener(type, handler, options) {
     this.listeners.set(type, { handler, once: options?.once });
+  }
+
+  removeEventListener(type, handler) {
+    if (this.listeners.get(type)?.handler === handler) this.listeners.delete(type);
   }
 
   dispatch(type) {
     const listener = this.listeners.get(type);
     if (listener?.once) this.listeners.delete(type);
-    listener?.handler();
+    listener?.handler({ type, target: this });
   }
 
   querySelectorAll(selector) {

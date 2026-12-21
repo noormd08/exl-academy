@@ -1,0 +1,8 @@
+FICTIONAL SQL AND PIPELINE PRACTICE WORKBOOK
+
+1. Sketch two related tables and identify their keys.
+2. Describe a filtering query and a join between the tables.
+3. Explain how grouped metrics handle duplicate input.
+4. Propose null, uniqueness and freshness checks for a batch pipeline.
+
+Local demonstration only. No database or production data is connected.

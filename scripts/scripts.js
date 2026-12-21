@@ -104,6 +104,24 @@ async function loadEager(doc) {
   document.documentElement.lang = 'en';
   decorateTemplateAndTheme();
   const main = doc.querySelector('main');
+  if (main && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    const { isPremiumHubRoute, loadPremiumHubRoute } = await import('./premium-hub-preview.js');
+    if (isPremiumHubRoute(window.location)) {
+      try {
+        await loadPremiumHubRoute(main);
+      } catch (error) {
+        const notice = doc.createElement('p');
+        notice.setAttribute('role', 'alert');
+        notice.textContent = `My Hub could not load: ${error.message}`;
+        main.prepend(notice);
+        main.dataset.premiumState = 'unavailable';
+        document.body.classList.add('appear');
+        // eslint-disable-next-line no-console
+        console.error('[premium-hub]', error);
+      }
+      return;
+    }
+  }
   // Synthetic cohort/course routes have no authored page; the local 404 shell hosts one
   // reusable template block whose content is loaded by ID from the backend.
   if (main && window.isErrorPage && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {

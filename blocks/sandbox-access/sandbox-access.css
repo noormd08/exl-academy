@@ -1,0 +1,36 @@
+@import url('../../styles/premium-hub-blocks.css');
+
+.sandbox-access .sandbox-access-content {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  min-height: 220px;
+  padding: 22px 20px;
+  border-radius: 8px;
+  background: #e5f0ff;
+}
+
+.sandbox-access .eyebrow {
+  margin-bottom: 14px;
+  font-size: 12px;
+}
+
+.sandbox-access .title {
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+
+.sandbox-access .description {
+  font-size: 13px;
+}
+
+.sandbox-access .cta-container {
+  margin-top: auto;
+}
+
+.sandbox-access .button-primary {
+  min-height: 40px;
+  border-color: #4163ff;
+  background: #4163ff;
+  color: white;
+}
