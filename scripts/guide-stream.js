@@ -13,6 +13,9 @@ const BLOCKS = Object.freeze([
   'personalized-hero-carousel', 'suggested-cohorts', 'recommended-learnings',
   'personalized-learning-paths', ...LEARNING_BLOCKS,
 ]);
+const REQUIRED_GUIDE_SECTIONS = Object.freeze([
+  'suggested-cohorts', 'continue-learning', 'recommended-learnings', 'personalized-learning-paths',
+]);
 
 function requireStream(condition, message = 'The guide stream returned invalid content.') {
   if (!condition) throw new MockLearnerPageError(message);
@@ -28,12 +31,31 @@ export class GuideRetryableError extends MockLearnerPageError {
 export default async function requestGuideStream(learnerId, {
   signal, fetchImpl = fetch, onSection, mode,
   adaptiveCohorts = false, adaptiveLearning = false, onCohortCandidates, stream = true,
-  requestId, previewSession,
+  adaptiveLearningCapabilities, requiredSections, requestId, previewSession, onDecisionSummary,
 } = {}) {
   requireStream(ROLE_DEMO_LEARNERS.some(({ id }) => id === learnerId)
     && Object.hasOwn(GUIDE_DEMO_PROFILES, learnerId) && typeof onSection === 'function');
   requireStream(mode === undefined && typeof stream === 'boolean'
     && typeof adaptiveCohorts === 'boolean' && typeof adaptiveLearning === 'boolean'
+    && (requiredSections === undefined || (
+      Array.isArray(requiredSections)
+      && requiredSections.length <= REQUIRED_GUIDE_SECTIONS.length
+      && Reflect.ownKeys(requiredSections).length === requiredSections.length + 1
+      && new Set(requiredSections).size === requiredSections.length
+      && requiredSections.every((block, index) => Object.hasOwn(requiredSections, index)
+        && REQUIRED_GUIDE_SECTIONS.includes(block))
+    ))
+    && (adaptiveLearningCapabilities === undefined || (
+      adaptiveLearning && Array.isArray(adaptiveLearningCapabilities)
+      && adaptiveLearningCapabilities.length > 0
+      && Reflect.ownKeys(adaptiveLearningCapabilities).length
+        === adaptiveLearningCapabilities.length + 1
+      && new Set(adaptiveLearningCapabilities).size === adaptiveLearningCapabilities.length
+      && adaptiveLearningCapabilities.every(
+        (capability, index) => Object.hasOwn(adaptiveLearningCapabilities, index)
+          && ADAPTIVE_CAPABILITIES.includes(capability),
+      )
+    ))
     && (previewSession === undefined || (typeof previewSession === 'string' && stream
       && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(previewSession)))
     && (requestId === undefined || /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId)));
@@ -53,9 +75,10 @@ export default async function requestGuideStream(learnerId, {
         ...((adaptiveCohorts || adaptiveLearning) ? {
           capabilities: [
             ...(adaptiveCohorts ? [COHORT_PRESENTATION_CAPABILITY] : []),
-            ...(adaptiveLearning ? ADAPTIVE_CAPABILITIES : []),
+            ...(adaptiveLearning ? adaptiveLearningCapabilities ?? ADAPTIVE_CAPABILITIES : []),
           ],
         } : {}),
+        ...(requiredSections === undefined ? {} : { requiredSections }),
       }),
       cache: 'no-store',
       signal,
@@ -76,6 +99,7 @@ export default async function requestGuideStream(learnerId, {
   const reader = response.ok ? response.body.getReader() : null;
   const decoder = new TextDecoder();
   const seen = new Set();
+  const sectionPresentations = new Map();
   let buffer = '';
   let done = false;
   let role;
@@ -143,6 +167,33 @@ export default async function requestGuideStream(learnerId, {
       requireStream(event.demoOnly === true && ROLES.includes(event.role)
         && event.role === GUIDE_DEMO_PROFILES[learnerId].role
         && seen.has(BLOCKS[0]) && seen.size > 1);
+      if (event.decisions !== undefined) {
+        requireStream(Array.isArray(event.decisions) && event.decisions.length <= BLOCKS.length);
+        const decisionBlocks = new Set();
+        event.decisions.forEach((decision) => {
+          requireStream(decision && typeof decision === 'object'
+            && Object.keys(decision).sort().join(',') === 'block,fallbackApplied,presentation,selectedCount,status'
+            && BLOCKS.includes(decision.block) && decision.block !== BLOCKS[0]
+            && !decisionBlocks.has(decision.block) && typeof decision.fallbackApplied === 'boolean'
+            && Number.isSafeInteger(decision.selectedCount) && decision.selectedCount >= 0
+            && decision.selectedCount <= 50);
+          decisionBlocks.add(decision.block);
+          if (decision.status === 'selected') {
+            requireStream(seen.has(decision.block) && decision.selectedCount > 0
+              && typeof decision.presentation === 'string'
+              && /^[a-z][a-z-]{0,40}$/.test(decision.presentation)
+              && (!sectionPresentations.has(decision.block)
+                || sectionPresentations.get(decision.block) === decision.presentation));
+          } else {
+            requireStream(decision.status === 'omitted' && !seen.has(decision.block)
+              && decision.selectedCount === 0 && decision.presentation === null
+              && !decision.fallbackApplied);
+          }
+        });
+        requireStream([...seen].filter((block) => block !== BLOCKS[0])
+          .every((block) => decisionBlocks.has(block)));
+        await onDecisionSummary?.(structuredClone(event.decisions));
+      }
       role = event.role;
       done = true;
       return;
@@ -152,6 +203,9 @@ export default async function requestGuideStream(learnerId, {
       && (seen.size !== 0 || event.block === BLOCKS[0])
       && typeof event.html === 'string' && event.html.length <= 1000000);
     seen.add(event.block);
+    const presentation = event.adaptivePresentation?.presentation
+      ?? event.cohortPresentation?.presentation;
+    if (presentation) sectionPresentations.set(event.block, presentation);
     await onSection(event);
   }
   try {

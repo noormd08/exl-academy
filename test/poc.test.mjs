@@ -48,6 +48,7 @@ import decorateSuggestedCohorts, { dispose as disposeSuggestedCohorts } from '..
 import decorateCollection, {
   dispose as disposeCollection, verifyLearningCollection,
 } from '../scripts/learning-collections.js';
+import { bindAdaptiveHandoff } from '../scripts/adaptive-presentation.js';
 
 describePocSuite('display-copy cleanup', () => {
   const { test } = pocModule2;
@@ -463,6 +464,68 @@ describePocSuite('default learning collection carousels', () => {
     assert.equal(block.querySelectorAll('details').length, 2);
     assert.equal(block.querySelectorAll('a').length, 0);
     disposeCollection(block);
+  });
+
+  test('AI-selected recommendation layouts preserve selected records and verified links', () => {
+    const other = {
+      ...course, loId: 'course:another', title: 'Another course', action: undefined,
+    };
+    [
+      ['mixed-shelf', [course, other]],
+      ['featured-shelf', [course, other]],
+      ['role-shelf', [course, other]],
+      ['single-recommendation', [course]],
+      ['single-recommendation', [course, other], 'mixed-shelf'],
+    ].forEach(([presentation, items, fallback]) => {
+      const { block } = fixture(RECOMMENDED_LEARNINGS, items);
+      bindAdaptiveHandoff(block, RECOMMENDED_LEARNINGS, {
+        block: RECOMMENDED_LEARNINGS, version: 1, presentation,
+      });
+      decorateCollection(block);
+      assert.equal(block.dataset.collectionPresentation, fallback || presentation);
+      assert.deepEqual(
+        block.querySelectorAll('[data-collection-id]').map((card) => card.dataset.collectionId),
+        items.map((item) => item.loId),
+      );
+      assert.deepEqual(block.querySelectorAll('a').map((link) => link.getAttribute('href')), [course.action.href]);
+      assert.equal(block.querySelectorAll('progress').length, 0);
+      disposeCollection(block);
+    });
+  });
+
+  test('AI-selected program layouts preserve recorded states and never invent program links', () => {
+    const started = {
+      ...program, loId: 'learningProgram:started', state: 'STARTED', progressPercent: 37.5,
+    };
+    const many = [started, ...Array.from({ length: 4 }, (_, index) => ({
+      ...program, loId: `learningProgram:enrolled-${index}`,
+    }))];
+    [
+      ['status-grouped', [program, started]],
+      ['continue-path-hero', [program, started]],
+      ['path-list', many],
+      ['single-path', [program]],
+      ['title-led-tiles', [program, started]],
+      ['single-path', [started], 'status-grouped'],
+    ].forEach(([presentation, items, fallback]) => {
+      const { block } = fixture(PERSONALIZED_PATHS, items);
+      bindAdaptiveHandoff(block, PERSONALIZED_PATHS, {
+        block: PERSONALIZED_PATHS, version: 1, presentation,
+      });
+      decorateCollection(block);
+      assert.equal(block.dataset.collectionPresentation, fallback || presentation);
+      assert.deepEqual(
+        block.querySelectorAll('[data-collection-id]').map((card) => card.dataset.collectionId).sort(),
+        items.map((item) => item.loId).sort(),
+      );
+      assert.deepEqual(
+        block.querySelectorAll('progress').map((bar) => bar.getAttribute('value')).sort(),
+        items.map((item) => String(item.progressPercent)).sort(),
+      );
+      assert.equal(block.querySelectorAll('a').length, 0);
+      assert.equal(verifyLearningCollection(block), true);
+      disposeCollection(block);
+    });
   });
 
   test('inert-template course links resolve against the active page document during staging', () => {
@@ -2532,6 +2595,9 @@ describePocSuite('mock-learner-page.test.mjs', () => {
     const controls = pageControls(main);
     const skeleton = controls.querySelectorAll('*').find((node) => node.classList.contains('mock-learner-skeleton'));
     assert.ok(skeleton.attributes.some(({ name, value }) => name === 'aria-hidden' && value === 'true'));
+    const status = controls.querySelectorAll('*').find((node) => node.attributes
+      .some(({ name, value }) => name === 'role' && value === 'status'));
+    assert.equal(status.textContent, '');
     assert.equal(controls.parentElement.children.at(-1), controls);
     await controller.load('DEMO_USER_013');
     assert.equal(firstSignal.aborted, true);

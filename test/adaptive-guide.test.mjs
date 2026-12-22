@@ -41,6 +41,7 @@ const decision = (block, presentation) => ({ block, version: 1, presentation });
 test('node-bound handoffs dispatch all three existing renderers without changing records', () => {
   const examples = [
     ['continue-learning', [started(1), started(2)], 'resume-list', decorateContinue, 'continueLearningPresentation'],
+    ['continue-learning', [started(1)], 'resume-hero', decorateContinue, 'continueLearningPresentation'],
     ['recommended-learning', [course(1), course(2, 'On-Demand')], 'format-shelves', decorateRecommended, 'recommendedLearningPresentation'],
     ['learning-path', [pathStep], 'compact-stepper', decoratePath, 'learningPathPresentation'],
   ];
@@ -117,6 +118,23 @@ test('stream negotiates capabilities and keeps section-local metadata in selecte
   assert.equal(received[3].adaptivePresentation, null);
 });
 
+test('stream preserves collection presentation handoffs', async () => {
+  const events = [
+    item(0, 'personalized-hero-carousel'),
+    item(1, 'recommended-learnings', decision('recommended-learnings', 'featured-shelf')),
+    item(2, 'personalized-learning-paths', decision('personalized-learning-paths', 'status-grouped')),
+    { type: 'done', role: 'developer', demoOnly: true },
+  ];
+  const received = [];
+  await requestGuideStream('DEMO_USER_012', {
+    adaptiveLearning: true,
+    fetchImpl: async () => response(events),
+    onSection: (event) => received.push(event),
+  });
+  assert.equal(received[1].adaptivePresentation.presentation, 'featured-shelf');
+  assert.equal(received[2].adaptivePresentation.presentation, 'status-grouped');
+});
+
 test('interrupted adaptive stream is not reported as complete', async () => {
   await assert.rejects(requestGuideStream('DEMO_USER_012', {
     adaptiveLearning: true,
@@ -126,4 +144,42 @@ test('interrupted adaptive stream is not reported as complete', async () => {
     ]),
     onSection() {},
   }), /ended before generation completed/);
+});
+
+test('decision diagnostics accept only validated selected and omitted sections', async () => {
+  const decisions = [
+    {
+      block: 'continue-learning', status: 'selected', presentation: 'resume-list', selectedCount: 2, fallbackApplied: false,
+    },
+    {
+      block: 'learning-path', status: 'omitted', presentation: null, selectedCount: 0, fallbackApplied: false,
+    },
+  ];
+  const events = [
+    item(0, 'personalized-hero-carousel'),
+    item(1, 'continue-learning', decision('continue-learning', 'resume-list')),
+    {
+      type: 'done', role: 'developer', demoOnly: true, decisions,
+    },
+  ];
+  let received;
+  await requestGuideStream('DEMO_USER_012_1', {
+    adaptiveLearning: true,
+    fetchImpl: async () => response(events),
+    onSection() {},
+    onDecisionSummary: (value) => { received = value; },
+  });
+  assert.deepEqual(received, decisions);
+  const invalid = structuredClone(events);
+  invalid.at(-1).decisions[0].status = 'omitted';
+  await assert.rejects(requestGuideStream('DEMO_USER_012_1', {
+    fetchImpl: async () => response(invalid),
+    onSection() {},
+  }), /invalid content/);
+  invalid.at(-1).decisions[0] = { ...decisions[0], presentation: 'progress-grid' };
+  await assert.rejects(requestGuideStream('DEMO_USER_012_1', {
+    adaptiveLearning: true,
+    fetchImpl: async () => response(invalid),
+    onSection() {},
+  }), /invalid content/);
 });

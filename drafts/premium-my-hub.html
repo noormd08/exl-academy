@@ -11,14 +11,50 @@
     <script type="module" src="/scripts/premium-hub-preview.js"></script>
   </head>
   <body class="premium-hub-preview">
-    <div class="premium-preview-topbar">
-      <strong>Experience League</strong>
-      <span>Premium Learning</span>
-      <span class="premium-preview-badge">Draft preview</span>
-    </div>
-    <aside class="premium-preview-navigation" aria-label="Local preview">
-      <a href="/drafts/premium-my-hub.html" aria-current="page">My Hub</a>
-      <p>Five-block preview</p>
+    <aside class="premium-preview-navigation main-left-nav block main-left-nav-container" data-block-name="main-left-nav" data-block-status="loaded">
+      <button class="nav-toggle button button-icon-circle" aria-label="Toggle navigation panel" aria-expanded="true" type="button">
+        <span class="icon icon-panel-expand" aria-hidden="true"></span>
+      </button>
+      <nav role="navigation" aria-label="Main navigation">
+        <ul class="nav-list">
+          <li class="nav-item">
+            <a class="nav-link active premium" href="/en/premium/home" aria-current="page" aria-label="My Hub">
+              <span class="icon icon-nav-home"><img data-icon-name="nav-home" src="/icons/nav-home.svg" alt="" loading="lazy" width="16" height="16"></span>
+              <span class="nav-item-label">My Hub</span>
+              <span class="icon icon-premium-icon premium theme-independent"><img data-icon-name="premium-icon" src="/icons/premium-icon.svg" alt="" loading="lazy" width="16" height="16"></span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="/en/premium/learnings" aria-label="My Learning">
+              <span class="icon icon-nav-my-learning"><img data-icon-name="nav-my-learning" src="/icons/nav-my-learning.svg" alt="" loading="lazy" width="16" height="16"></span>
+              <span class="nav-item-label">My Learning</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="/en/premium/my-achievements" aria-label="My Achievements">
+              <span class="icon icon-nav-my-acheivements"><img data-icon-name="nav-my-acheivements" src="/icons/nav-my-acheivements.svg" alt="" loading="lazy" width="16" height="16"></span>
+              <span class="nav-item-label">My Achievements</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="/en/premium/premium-search" aria-label="Premium Search">
+              <span class="icon icon-nav-search"><img data-icon-name="nav-search" src="/icons/nav-search.svg" alt="" loading="lazy" width="16" height="16"></span>
+              <span class="nav-item-label">Premium Search</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="/en/premium/instructor-view" aria-label="Instructor view">
+              <span class="icon icon-instructor-view"><img data-icon-name="instructor-view" src="/icons/instructor-view.svg" alt="" loading="lazy" width="16" height="16"></span>
+              <span class="nav-item-label">Instructor view</span>
+            </a>
+          </li>
+          <li class="nav-item nav-button-item">
+            <div class="button-container">
+              <a href="/en/premium/help-center" title="Help center" aria-label="Help center" class="button button-primary">Help center</a>
+            </div>
+          </li>
+        </ul>
+      </nav>
     </aside>
     <p class="premium-preview-status" data-premium-status role="status">Loading your learning hub...</p>
     <main data-premium-preview>

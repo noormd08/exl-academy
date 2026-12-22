@@ -459,7 +459,7 @@ test('cohort POC enrichment mode is local opt-in and never leaks into normal run
     await onSection({ ...section(1, 'suggested-cohorts'), cohortPresentation: decision() });
   });
   assert.equal(poc.main.querySelectorAll('.cohort-poc-notice').length, 1);
-  assert.match(poc.main.querySelector('.cohort-poc-notice').textContent, /Synthetic POC metadata/);
+  assert.match(poc.main.querySelector('.cohort-poc-notice').textContent, /Demo metadata/);
 
   window.location.search = '?mockLearnerPage=1&guideStream=1&learner=DEMO_USER_012';
   const normal = await mount(async (id, { onCohortCandidates, onSection }) => {

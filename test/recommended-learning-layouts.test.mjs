@@ -92,6 +92,11 @@ test('format shelves group consecutive formats without sorting and preserve miss
     ['course:fixture-five', 'course:fixture-six'],
     ['course:fixture-seven'],
   ]);
+  assert.deepEqual(shelves.map((shelf) => shelf.className.split(' ').at(-1)), [
+    'recommended-learning-shelf-span-2', 'recommended-learning-shelf-span-1',
+    'recommended-learning-shelf-span-1', 'recommended-learning-shelf-span-2',
+    'recommended-learning-shelf-span-1',
+  ]);
   assert.equal(block.querySelectorAll('h4').length, items.length);
 });
 
@@ -109,6 +114,23 @@ test('format shelves accept each supported source format', () => {
   const block = fixture('format-shelves', records);
   assert.deepEqual(block.querySelectorAll('.recommended-learning-shelf-heading')
     .map((heading) => heading.textContent), records.map((record) => record.deliveryFormat));
+});
+
+test('single-format runs share the responsive shelf grid without changing order', () => {
+  const records = ['VILT', 'Blended', 'On-Demand'].map((format, index) => ({
+    ...items[2], loId: `course:shelf-${index}`, deliveryFormat: format,
+  }));
+  const block = fixture('format-shelves', records);
+  const shelves = block.querySelectorAll('.recommended-learning-shelf');
+  assert.deepEqual(
+    shelves.map((shelf) => shelf.querySelector('h3').textContent),
+    ['VILT', 'Blended', 'On-Demand'],
+  );
+  assert.ok(shelves.every((shelf) => shelf.classList.contains('recommended-learning-shelf-span-1')));
+  assert.deepEqual(
+    block.querySelectorAll('[data-learning-item]').map((item) => item.dataset.loId),
+    records.map((item) => item.loId),
+  );
 });
 
 test('featured discovery highlights only the first selected item', () => {

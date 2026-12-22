@@ -65,7 +65,7 @@ function destination(value, media = false) {
 function readCohort(meta) {
   const cohort = Object.fromEntries(Object.keys(HERO_COHORT_LABELS)
     .map((field) => [field, text(meta[`cohort${field[0].toUpperCase()}${field.slice(1)}`], true)]));
-  requireContent(/^DEMO_USER_\d{3}$/.test(cohort.learnerId) && /^\d{6}$/.test(cohort.id)
+  requireContent(/^DEMO_USER_(?:\d{3}|01[1-4]_1)$/.test(cohort.learnerId) && /^\d{6}$/.test(cohort.id)
     && cohort.source === 'synthetic-demo', 'Cohort highlights require explicit source identities.');
   requireContent(['NOT_STARTED', 'ON_TRACK', 'BEHIND', 'COMPLETED'].includes(cohort.status), 'Invalid cohort status.');
   requireContent(/^\d+(?:\.\d+)?$/.test(cohort.progressPercent), 'Invalid cohort progress.');

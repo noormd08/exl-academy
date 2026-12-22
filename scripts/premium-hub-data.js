@@ -62,8 +62,8 @@ function validateOutline(outline) {
 
 export function validatePremiumHub(data) {
   requireHub(data?.schemaVersion === 1 && data.demoOnly === true && data.source === 'synthetic-demo'
-    && /^DEMO_USER_\d{3}$/.test(data.learnerId) && data.learner?.id === data.learnerId
-    && isText(data.learner.name), 'Invalid synthetic My Hub context.');
+    && /^DEMO_USER_(?:\d{3}|01[1-4]_1)$/.test(data.learnerId) && data.learner?.id === data.learnerId
+    && isText(data.learner.name), 'Invalid My Hub context.');
   requireHub(data.cohort === null || (isText(data.cohort?.id) && isText(data.cohort.title)
     && validStatus(data.cohort.sourceStatus) && percent(data.cohort.progressPercent)), 'Invalid cohort context.');
   validateOutline(data.outline);

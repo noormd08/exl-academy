@@ -6,8 +6,8 @@ export function applyWelcome(block, result) {
   const copy = block.querySelector('.welcome-personalized-copy');
   if (!copy) return false;
   const valid = result?.status === 'personalized' && typeof result.text === 'string'
-    && result.text.length > 0 && result.text.length <= 200
-    && !/[<>\r\n]|https?:|www\./i.test(result.text);
+    && result.text.length > 0 && result.text.length <= 200 && result.text === result.text.trim()
+    && !/[<>\r\n]|https?:|www\.|\b(?:demo|synthetic|completed|completion|finished|earned|achieved|certified|mastered)\b|\b\d+(?:\.\d+)?\s*%/i.test(result.text);
   copy.textContent = valid ? result.text : '';
   copy.hidden = !valid;
   block.dataset.welcomeState = valid ? 'personalized' : 'fallback';

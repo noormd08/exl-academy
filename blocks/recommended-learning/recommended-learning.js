@@ -50,7 +50,7 @@ export function decorateRecommendedLearning(block, { presentation } = {}) {
       });
       const content = el(doc, 'div', 'learning-content recommended-learning-layout-format-shelves');
       groups.forEach((group) => {
-        const shelf = el(doc, 'section', 'recommended-learning-shelf');
+        const shelf = el(doc, 'section', `recommended-learning-shelf recommended-learning-shelf-span-${Math.min(group.items.length, 3)}`);
         shelf.append(
           el(doc, 'h3', 'recommended-learning-shelf-heading', group.format || 'Format unavailable'),
           cardList(doc, group.items, renderCard),

@@ -10,11 +10,10 @@ import discussion from '../blocks/cohort-discussion-board-simplified/cohort-disc
 import resources from '../blocks/cohort-resources/cohort-resources.js';
 import sandbox from '../blocks/sandbox-access/sandbox-access.js';
 import continueLearning from '../blocks/continue-learning/continue-learning.js';
-import recommendedLearning from '../blocks/recommended-learning/recommended-learning.js';
-import learningPath from '../blocks/learning-path/learning-path.js';
-import { ADAPTIVE_CAPABILITIES } from '../scripts/adaptive-presentation.js';
 import recommendedLearnings, { dispose as disposeCollection } from '../blocks/recommended-learnings/recommended-learnings.js';
+import personalizedLearningPaths from '../blocks/personalized-learning-paths/personalized-learning-paths.js';
 import suggestedCohorts, { dispose as disposeCohorts } from '../blocks/suggested-cohorts/suggested-cohorts.js';
+import { COLLECTION_HEADINGS, COLLECTION_NOTICES } from '../scripts/default-blocks.js';
 import { createCohortFallbackSection, getCohortHandoff } from '../scripts/cohort-presentation.js';
 import requestGuideStream from '../scripts/guide-stream.js';
 import loadPremiumHubPreview, {
@@ -86,6 +85,47 @@ function block(name, render, source = data()) {
   return target;
 }
 
+function addStaticHubBlocks(main) {
+  PREMIUM_BLOCKS.forEach((name) => {
+    const section = main.ownerDocument.createElement('div');
+    const target = main.ownerDocument.createElement('div');
+    target.className = name;
+    target.setAttribute('data-premium-block', '');
+    section.append(target);
+    main.append(section);
+  });
+}
+
+function staticHubEds(main) {
+  return {
+    decorateSections() {},
+    decorateBlocks() {},
+    async loadSections() {
+      [hero, outline, discussion, resources, sandbox].forEach((render, index) => {
+        render(main.querySelectorAll('[data-premium-block]')[index]);
+      });
+    },
+  };
+}
+
+function staticHubContext(learnerId) {
+  const source = data();
+  source.learnerId = learnerId;
+  source.learner.id = learnerId;
+  return source;
+}
+
+function staticHubResponse(url, learnerId) {
+  const path = new URL(url).pathname;
+  if (path.endsWith('/premium-hub')) {
+    return { ok: true, json: async () => staticHubContext(learnerId) };
+  }
+  if (path.endsWith('/premium-hub/welcome')) {
+    return { ok: true, json: async () => ({ status: 'fallback', text: null }) };
+  }
+  return null;
+}
+
 test('the reconstructed main page is local-only and preserves explicit earlier demo modes', () => {
   [
     'http://localhost:3000/for-you',
@@ -101,7 +141,7 @@ test('the reconstructed main page is local-only and preserves explicit earlier d
   ].forEach((url) => assert.equal(isPremiumHubRoute(new URL(url)), false));
 });
 
-test('main-page mounting reuses the draft blocks while preserving authored carousels and the site shell', () => {
+test('main-page mounting restores the static blocks alongside the guide placeholder', () => {
   const doc = createDocument();
   doc.importNode = (element) => element;
   const header = doc.createElement('header');
@@ -117,7 +157,9 @@ test('main-page mounting reuses the draft blocks while preserving authored carou
   const media = doc.createElement('div');
   media.className = 'media';
   authored.append(carousel, media);
-  main.append(placeholder, authored);
+  const achievement = doc.createElement('div');
+  achievement.className = 'achievements';
+  main.append(placeholder, authored, achievement);
   const template = doc.createElement('div');
   const content = doc.createElement('main');
   content.setAttribute('data-premium-preview', '');
@@ -129,21 +171,44 @@ test('main-page mounting reuses the draft blocks while preserving authored carou
     section.append(target);
     content.append(section);
   });
+  const guidePlaceholder = doc.createElement('div');
+  guidePlaceholder.setAttribute('data-suggested-cohorts-placeholder', '');
+  content.append(guidePlaceholder);
   const navigation = doc.createElement('aside');
   navigation.className = 'premium-preview-navigation';
-  navigation.append(doc.createElement('a'));
+  const navToggle = doc.createElement('button');
+  navToggle.className = 'nav-toggle';
+  navigation.append(navToggle);
+  const navList = doc.createElement('ul');
+  const homeItem = doc.createElement('li');
+  const homeLink = doc.createElement('a');
+  homeLink.className = 'nav-link active';
+  homeLink.setAttribute('href', '/en/premium/home');
+  homeItem.append(homeLink);
+  navList.append(homeItem);
+  navigation.append(navList);
   const status = doc.createElement('p');
   status.setAttribute('data-premium-status', '');
   template.append(navigation, status, content);
   mountPremiumHubPage(main, template);
-  assert.deepEqual(main.querySelectorAll('[data-premium-block]').map((item) => item.className), PREMIUM_BLOCKS);
-  assert.equal(main.children.at(-1), authored);
+  assert.equal(main.querySelectorAll('[data-premium-block]').length, PREMIUM_BLOCKS.length);
+  assert.deepEqual(
+    main.querySelectorAll('[data-premium-block]').map((item) => item.className),
+    PREMIUM_BLOCKS,
+  );
+  assert.equal(main.children.at(-1), guidePlaceholder);
+  assert.equal(main.querySelector('.achievements'), null);
+  assert.equal(authored.parentElement, null);
   assert.equal(carousel.parentElement, authored);
   assert.equal(media.parentElement, authored);
   assert.equal(main.querySelector('.pl-hub'), null);
   assert.equal(doc.body.children[0], header);
   assert.equal(doc.body.children.at(-1), footer);
-  assert.equal(navigation.querySelector('a').getAttribute('href'), '/for-you');
+  assert.equal(navigation.querySelector('a').getAttribute('href'), '/en/premium/home');
+  assert.equal(navToggle.getAttribute('aria-expanded'), 'true');
+  navToggle.dispatch('click');
+  assert.equal(navToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(navigation.classList.contains('is-collapsed'), true);
   assert.equal(doc.body.classList.contains('premium-hub-preview'), true);
 });
 
@@ -166,6 +231,8 @@ test('hero personalization changes only welcome copy and preserves default/name/
   assert.equal(result.querySelector('.welcome-personalized-copy').textContent, 'Explore JavaScript.');
   assert.equal(result.querySelector('.cohort-progress-card').textContent, before);
   assert.equal(applyWelcome(result, { status: 'personalized', text: '<script>bad</script>' }), false);
+  assert.equal(applyWelcome(result, { status: 'personalized', text: 'A demo learning step.' }), false);
+  assert.equal(applyWelcome(result, { status: 'personalized', text: 'You are making progress at 65%.' }), false);
   assert.equal(result.querySelector('.welcome-title').textContent, 'Welcome Demo <learner>,');
 });
 
@@ -275,9 +342,8 @@ test('invalid identity and nonfinite source progress are rejected rather than co
 function guideTestAssets() {
   const decorators = {
     'continue-learning': continueLearning,
-    'recommended-learning': recommendedLearning,
-    'learning-path': learningPath,
     'recommended-learnings': recommendedLearnings,
+    'personalized-learning-paths': personalizedLearningPaths,
     'suggested-cohorts': suggestedCohorts,
   };
   return {
@@ -289,15 +355,56 @@ function guideTestAssets() {
     },
     dispose(staging) {
       staging.querySelectorAll('.suggested-cohorts').forEach(disposeCohorts);
-      staging.querySelectorAll('.recommended-learnings').forEach(disposeCollection);
+      staging.querySelectorAll('.recommended-learnings, .personalized-learning-paths')
+        .forEach(disposeCollection);
     },
   };
+}
+
+function guideTestPathSection(doc) {
+  const section = doc.createElement('div');
+  const pathBlock = doc.createElement('div');
+  pathBlock.className = 'personalized-learning-paths';
+  const header = doc.createElement('div');
+  const headerContent = doc.createElement('div');
+  const heading = doc.createElement('h2');
+  heading.textContent = COLLECTION_HEADINGS['personalized-learning-paths'];
+  const notice = doc.createElement('p');
+  notice.textContent = COLLECTION_NOTICES['personalized-learning-paths'];
+  headerContent.append(heading, notice);
+  header.append(headerContent);
+  pathBlock.append(header);
+  for (let index = 0; index < 5; index += 1) {
+    const row = doc.createElement('div');
+    const body = doc.createElement('div');
+    const title = doc.createElement('h3');
+    title.textContent = `Program path ${index}`;
+    body.append(title);
+    const facts = doc.createElement('div');
+    [
+      ['Kind', 'learningProgram'],
+      ['Learning object ID', `learningProgram:path-${index}`],
+      ['State', 'ENROLLED'],
+      ['Progress (%)', '0'],
+    ].forEach(([label, value]) => {
+      const paragraph = doc.createElement('p');
+      const strong = doc.createElement('strong');
+      strong.textContent = `${label}:`;
+      paragraph.append(strong, ` ${value}`);
+      facts.append(paragraph);
+    });
+    row.append(body, facts, doc.createElement('div'));
+    pathBlock.append(row);
+  }
+  section.append(pathBlock);
+  return section;
 }
 
 function guideTestSection(event, doc, candidates, order) {
   if (event.block === 'suggested-cohorts') {
     return createCohortFallbackSection(order.map((index) => candidates[index]), doc);
   }
+  if (event.block === 'personalized-learning-paths') return guideTestPathSection(doc);
   const section = doc.createElement('div');
   if (event.block === 'continue-learning') {
     const items = Array.from({ length: 5 }, (_, index) => ({
@@ -309,21 +416,6 @@ function guideTestSection(event, doc, candidates, order) {
       progressPercent: 40,
     }));
     section.append(rawBlock('continue-learning', items, doc));
-  } else if (event.block === 'recommended-learning') {
-    section.append(rawBlock('recommended-learning', [
-      {
-        kind: 'course', loId: 'course:one', title: 'First recommendation', deliveryFormat: 'VILT',
-      },
-      {
-        kind: 'course', loId: 'course:two', title: 'Second recommendation', deliveryFormat: 'On-Demand',
-      },
-    ], doc));
-  } else if (event.block === 'learning-path') {
-    section.append(rawBlock('learning-path', [
-      {
-        kind: 'course', loId: 'course:path', title: 'Path step', state: 'ENROLLED', progressPercent: 0,
-      },
-    ], doc));
   } else if (event.block === 'recommended-learnings') {
     const target = doc.createElement('div');
     target.className = 'recommended-learnings';
@@ -388,7 +480,7 @@ function guideTestSection(event, doc, candidates, order) {
 async function exerciseGuide({
   learnerId, role, presentation, order = [], candidates, omit = false, invalid = false,
   noMetadata = false, badReferences = false, ending = 'done', composition, adaptivePresentations = {},
-  sessionStorage, onRequest = () => {}, welcomeResult = { status: 'fallback', text: null },
+  sessionStorage, onRequest = () => {},
 }) {
   const doc = createDocument();
   doc.defaultView = {
@@ -403,18 +495,10 @@ async function exerciseGuide({
   status.setAttribute('data-premium-status', '');
   const main = doc.createElement('main');
   doc.body.append(status, main);
-  PREMIUM_BLOCKS.forEach((name) => {
-    const target = doc.createElement('div');
-    target.className = name;
-    target.setAttribute('data-premium-block', '');
-    main.append(target);
-  });
+  addStaticHubBlocks(main);
   const placeholder = doc.createElement('div');
   placeholder.setAttribute('data-suggested-cohorts-placeholder', '');
   main.append(placeholder);
-  const source = data();
-  source.learnerId = learnerId;
-  source.learner.id = learnerId;
   const requests = [];
   let sent;
   const events = [
@@ -444,22 +528,19 @@ async function exerciseGuide({
         },
       } : {}),
     })),
-    ...(ending === 'done' ? [{ type: 'done', role, demoOnly: true }] : []),
+    ...(ending === 'done' ? [{
+      type: 'done', role, demoOnly: true,
+    }] : []),
     ...(ending === 'provider-error' ? [{ type: 'error', code: 'OLLAMA_UNAVAILABLE' }] : []),
   ];
   const result = await loadPremiumHubPreview(main, {
     learnerId,
-    apiOrigin: 'http://127.0.0.1:9081',
     fetchImpl: async (url, options) => {
       requests.push(url);
       onRequest(url, options);
-      if (url.endsWith('/premium-hub/welcome')) {
-        return { ok: true, json: async () => welcomeResult };
-      }
-      if (url.endsWith('/premium-hub')) {
-        return { ok: true, json: async () => source };
-      }
       const guideUrl = new URL(url);
+      const contextResponse = staticHubResponse(url, learnerId);
+      if (contextResponse) return contextResponse;
       assert.equal(guideUrl.pathname, '/api/generate');
       assert.match(guideUrl.searchParams.get('requestId'), /^[0-9a-f-]{36}$/);
       sent = JSON.parse(options.body);
@@ -477,28 +558,36 @@ async function exerciseGuide({
     requestStream: (id, options) => requestGuideStream(id, options),
     parseSection: (event, targetDoc) => guideTestSection(event, targetDoc, candidates, order),
     prepareGuideAssets: async () => guideTestAssets(),
-    eds: {
-      loadCSS: async () => true,
-      decorateSections() {},
-      decorateBlocks() {},
-      async loadSections() {
-        [hero, outline, discussion, resources, sandbox].forEach((render, index) => {
-          render(main.children[index]);
-        });
-      },
-    },
+    eds: staticHubEds(main),
   });
   await Promise.all([result.welcomeReady, result.cohortsReady]);
   assert.equal(sent.learnerId, learnerId);
   assert.equal(sent.profile.role, role);
-  assert.deepEqual(sent.capabilities, ['suggestedCohortsPresentationV1', ...ADAPTIVE_CAPABILITIES]);
-  assert.equal(requests.some((url) => url.includes('/api/mock/cohorts/')), false);
-  assert.equal(main.querySelectorAll('[data-premium-block]').length, 5);
+  assert.deepEqual(sent.capabilities, [
+    'suggestedCohortsPresentationV1',
+    'continueLearningPresentationV1',
+    'recommendedLearningsPresentationV1',
+    'personalizedLearningPathsPresentationV1',
+  ]);
+  assert.deepEqual(sent.requiredSections, [
+    'suggested-cohorts',
+    'continue-learning',
+    'recommended-learnings',
+    'personalized-learning-paths',
+  ]);
+  assert.equal(requests.filter((url) => new URL(url).pathname.endsWith('/premium-hub')).length, 1);
+  assert.equal(main.querySelectorAll('[data-premium-block]').length, PREMIUM_BLOCKS.length);
+  assert.ok([...main.querySelectorAll('[data-premium-block]')]
+    .every((premiumBlock) => premiumBlock.dataset.premiumState === 'ready'));
   if (ending === 'done' && composition) {
-    const rendered = placeholder.children.at(-1).children.map((section) => (
+    const rendered = placeholder.querySelector('.premium-guide-sections').children.map((section) => (
       section.children[0].className.split(' ')[0]
     ));
-    assert.deepEqual(rendered, composition);
+    assert.deepEqual(rendered, composition.filter((name) => [
+      'suggested-cohorts', 'continue-learning', 'recommended-learnings', 'personalized-learning-paths',
+    ].includes(name)));
+    assert.equal(main.querySelector('.achievements'), null);
+    assert.equal(main.querySelector('.learning-stats'), null);
   }
   const cohort = main.querySelector('.suggested-cohorts');
   if (ending !== 'done') {
@@ -540,7 +629,7 @@ async function exerciseGuide({
   return main;
 }
 
-test('premium session reuses its token and valid welcome while keeping learners separate', async () => {
+test('premium session reuses its guide token while retaining the static hub blocks', async () => {
   const entries = new Map();
   const storage = {
     getItem: (key) => entries.get(key) ?? null,
@@ -552,7 +641,6 @@ test('premium session reuses its token and valid welcome while keeping learners 
     omit: true,
     sessionStorage: storage,
     onRequest: (url, init) => requests.push({ url, init }),
-    welcomeResult: { status: 'personalized', text: 'Keep exploring your learning.' },
   };
   const first = await exerciseGuide({ ...options, learnerId: 'DEMO_USER_012', role: 'developer' });
   const second = await exerciseGuide({ ...options, learnerId: 'DEMO_USER_012', role: 'developer' });
@@ -561,37 +649,66 @@ test('premium session reuses its token and valid welcome while keeping learners 
   const tokens = guideRequests.map(({ init }) => JSON.parse(init.body).previewSession);
   assert.match(tokens[0], /^[0-9a-f-]{36}$/);
   assert.deepEqual(tokens, [tokens[0], tokens[0], tokens[0]]);
-  assert.equal(requests.filter(({ url }) => url.includes('DEMO_USER_012/premium-hub/welcome')).length, 1);
-  assert.equal(requests.filter(({ url }) => url.includes('DEMO_USER_011/premium-hub/welcome')).length, 1);
-  assert.equal(first.querySelector('.welcome-personalized-copy').textContent, 'Keep exploring your learning.');
-  assert.equal(second.querySelector('.welcome-personalized-copy').textContent, 'Keep exploring your learning.');
+  assert.equal(requests.filter(({ url }) => new URL(url).pathname.endsWith('/premium-hub')).length, 3);
+  assert.equal(requests.filter(({ url }) => new URL(url).pathname.endsWith('/premium-hub/welcome')).length, 3);
+  [first, second].forEach((main) => {
+    assert.equal(main.querySelectorAll('[data-premium-block]').length, PREMIUM_BLOCKS.length);
+    assert.ok(main.querySelector('.cohort-detail-enrolled'));
+    assert.ok(main.querySelector('.learning-program-outline'));
+    assert.equal(main.querySelector('.achievements'), null);
+  });
 });
 
-test('invalid saved welcome is rejected and unavailable session storage is reported', async () => {
-  const entries = new Map([
-    ['exl-academy:premium-welcome:v1:DEMO_USER_012', '<script>invalid</script>'],
-  ]);
-  const storage = {
-    getItem: (key) => entries.get(key) ?? null,
-    setItem: (key, value) => entries.set(key, value),
-  };
-  const requests = [];
-  const common = {
-    learnerId: 'DEMO_USER_012', role: 'developer', candidates: [], omit: true,
-  };
+test('premium route filters unrelated generated block types before parsing', async () => {
+  const candidates = [{
+    id: '168937',
+    title: 'Synthetic cohort',
+    description: 'Synthetic cohort description.',
+    category: 'Technology',
+    duration: '6 weeks',
+    status: 'UPCOMING',
+  }];
   const main = await exerciseGuide({
-    ...common,
-    sessionStorage: storage,
-    onRequest: (url) => requests.push(url),
-    welcomeResult: { status: 'personalized', text: 'Continue your learning.' },
+    learnerId: 'DEMO_USER_012',
+    role: 'developer',
+    candidates,
+    order: [0],
+    presentation: 'spotlight',
+    composition: [
+      'achievements', 'learning-stats', 'continue-learning', 'recommended-learnings',
+      'personalized-learning-paths', 'suggested-cohorts',
+    ],
   });
-  assert.equal(requests.filter((url) => url.endsWith('/welcome')).length, 1);
-  assert.equal(main.querySelector('.welcome-personalized-copy').textContent, 'Continue your learning.');
+  assert.deepEqual(
+    main.querySelector('.premium-guide-sections').children.map((section) => (
+      section.children[0].className.split(' ')[0]
+    )),
+    [
+      'continue-learning', 'recommended-learnings',
+      'personalized-learning-paths', 'suggested-cohorts',
+    ],
+  );
+  assert.equal(main.querySelector('.achievements'), null);
+  assert.equal(main.querySelector('.learning-stats'), null);
+});
+
+test('unavailable session storage is reported while static context remains available', async () => {
+  const requests = [];
   const noStorage = await exerciseGuide({
-    ...common,
+    learnerId: 'DEMO_USER_012',
+    role: 'developer',
+    candidates: [],
+    omit: true,
+    onRequest: (url) => requests.push(url),
     sessionStorage: { getItem() { throw new Error('Storage blocked'); } },
   });
-  assert.match(noStorage.querySelector('[role="status"]').textContent, /may change on refresh/);
+  assert.match(
+    noStorage.querySelector('[data-suggested-cohorts-placeholder]')
+      .querySelector('[role="status"]').textContent,
+    /may change on refresh/,
+  );
+  assert.ok(noStorage.querySelector('.cohort-detail-enrolled'));
+  assert.equal(requests.filter((url) => new URL(url).pathname.endsWith('/premium-hub')).length, 1);
 });
 
 test('premium role routes use the guide handoff, preserve selected ordering and respect omission', async () => {
@@ -665,36 +782,34 @@ test('premium stages adaptive sections until completion and decorates each with 
     role: 'developer',
     candidates: [],
     omit: true,
-    composition: ['learning-path', 'continue-learning', 'recommended-learning'],
+    composition: ['personalized-learning-paths', 'continue-learning', 'recommended-learnings'],
     adaptivePresentations: {
-      'learning-path': 'compact-stepper',
+      'personalized-learning-paths': 'path-list',
       'continue-learning': 'resume-list',
-      'recommended-learning': 'format-shelves',
+      'recommended-learnings': 'featured-shelf',
     },
   };
   const main = await exerciseGuide(options);
-  assert.equal(main.querySelector('.learning-path').dataset.learningPathPresentation, 'compact-stepper');
+  assert.equal(main.querySelector('.personalized-learning-paths').dataset.collectionPresentation, 'path-list');
   assert.equal(main.querySelector('.continue-learning').dataset.continueLearningPresentation, 'resume-list');
-  assert.equal(main.querySelector('.recommended-learning').dataset.recommendedLearningPresentation, 'format-shelves');
+  assert.equal(main.querySelector('.recommended-learnings').dataset.collectionPresentation, 'featured-shelf');
   const interrupted = await exerciseGuide({ ...options, ending: 'interrupted' });
-  assert.equal(interrupted.querySelector('.learning-path'), null);
+  assert.equal(interrupted.querySelector('.personalized-learning-paths'), null);
   assert.equal(interrupted.querySelector('.continue-learning'), null);
 });
 
-test('premium integration applies each supported adaptive presentation and safe fallbacks', async () => {
+test('premium integration applies adaptive variations for the requested learning blocks', async () => {
   const cases = [
     ['continue-learning', 'progress-grid', 'progress-grid', 'continueLearningPresentation', 5],
     ['continue-learning', 'resume-list', 'resume-list', 'continueLearningPresentation', 5],
     ['continue-learning', 'featured-progress', 'featured-progress', 'continueLearningPresentation', 5],
     ['continue-learning', 'compact-list', 'progress-grid', 'continueLearningPresentation', 5],
-    ['recommended-learning', 'discovery-grid', 'discovery-grid', 'recommendedLearningPresentation', 2],
-    ['recommended-learning', 'featured-discovery', 'featured-discovery', 'recommendedLearningPresentation', 2],
-    ['recommended-learning', 'format-shelves', 'format-shelves', 'recommendedLearningPresentation', 2],
-    ['recommended-learning', 'compact-list', 'compact-list', 'recommendedLearningPresentation', 2],
-    ['recommended-learning', 'unknown', 'discovery-grid', 'recommendedLearningPresentation', 2],
-    ['learning-path', 'guided-timeline', 'guided-timeline', 'learningPathPresentation', 1],
-    ['learning-path', 'compact-stepper', 'compact-stepper', 'learningPathPresentation', 1],
-    ['learning-path', 'milestone-roadmap', 'guided-timeline', 'learningPathPresentation', 1],
+    ['recommended-learnings', 'mixed-shelf', 'mixed-shelf', 'collectionPresentation', 3],
+    ['recommended-learnings', 'featured-shelf', 'featured-shelf', 'collectionPresentation', 3],
+    ['recommended-learnings', 'role-shelf', 'role-shelf', 'collectionPresentation', 3],
+    ['personalized-learning-paths', 'status-grouped', 'status-grouped', 'collectionPresentation', 5],
+    ['personalized-learning-paths', 'path-list', 'path-list', 'collectionPresentation', 5],
+    ['personalized-learning-paths', 'title-led-tiles', 'title-led-tiles', 'collectionPresentation', 5],
   ];
   await Promise.all(cases.map(async ([name, chosen, expected, dataset, count]) => {
     const main = await exerciseGuide({
@@ -707,9 +822,27 @@ test('premium integration applies each supported adaptive presentation and safe 
     });
     const rendered = main.querySelector(`.${name}`);
     assert.equal(rendered.dataset[dataset], expected);
-    assert.equal(rendered.querySelectorAll('[data-learning-item]').length, count);
-    if (name === 'recommended-learning') assert.equal(rendered.querySelectorAll('progress').length, 0);
+    if (name === 'continue-learning') {
+      assert.equal(rendered.querySelectorAll('[data-learning-item]').length, count);
+    } else {
+      assert.equal(rendered.querySelectorAll('[data-collection-id]').length, count);
+    }
   }));
+});
+
+test('premium applies the AI-selected mixed recommendation presentation', async () => {
+  const main = await exerciseGuide({
+    learnerId: 'DEMO_USER_012',
+    role: 'developer',
+    candidates: [],
+    omit: true,
+    composition: ['recommended-learnings'],
+    adaptivePresentations: { 'recommended-learnings': 'featured-shelf' },
+  });
+  const collection = main.querySelector('.recommended-learnings');
+  assert.equal(collection.dataset.collectionPresentation, 'featured-shelf');
+  assert.equal(collection.querySelectorAll('[data-collection-id]').length, 3);
+  assert.equal(collection.querySelectorAll('progress').length, 0);
 });
 
 test('premium renders complete guide sections in selected order with existing decorators', async () => {
@@ -725,7 +858,7 @@ test('premium renders complete guide sections in selected order with existing de
     ['continue-learning'],
     ['recommended-learnings'],
     ['recommended-learnings', 'continue-learning'],
-    ['continue-learning', 'suggested-cohorts', 'recommended-learnings'],
+    ['continue-learning', 'suggested-cohorts', 'recommended-learnings', 'personalized-learning-paths'],
   ];
   await Promise.all(combinations.map(async (composition) => {
     const hasCohorts = composition.includes('suggested-cohorts');
@@ -759,6 +892,9 @@ test('premium renders complete guide sections in selected order with existing de
         ['/course/270005', '/cohort/168940', '/course/270006'],
       );
     }
+    const paths = main.querySelector('.personalized-learning-paths');
+    assert.equal(Boolean(paths), composition.includes('personalized-learning-paths'));
+    if (paths) assert.equal(paths.dataset.collectionReady, 'true');
   }));
 });
 
@@ -773,12 +909,7 @@ test('premium learner switches isolate selection and ignore a late prior respons
   doc.querySelector = (selector) => doc.body.querySelector(selector);
   const main = doc.createElement('main');
   doc.body.append(main);
-  PREMIUM_BLOCKS.forEach((name) => {
-    const target = doc.createElement('div');
-    target.className = name;
-    target.setAttribute('data-premium-block', '');
-    main.append(target);
-  });
+  addStaticHubBlocks(main);
   const placeholder = doc.createElement('div');
   placeholder.setAttribute('data-suggested-cohorts-placeholder', '');
   main.append(placeholder);
@@ -794,13 +925,11 @@ test('premium learner switches isolate selection and ignore a late prior respons
   const signals = new Map();
   const pending = new Promise((resolve) => { release = resolve; });
   const options = {
-    apiOrigin: 'http://127.0.0.1:9081',
     fetchImpl: async (url) => {
-      if (url.endsWith('/welcome')) return { ok: true, json: async () => ({ status: 'fallback' }) };
-      const source = data();
-      [source.learnerId] = url.match(/DEMO_USER_01[1-4]/);
-      source.learner.id = source.learnerId;
-      return { ok: true, json: async () => source };
+      const learnerId = new URL(url).pathname.match(/DEMO_USER_01[1-4](?:_1)?/)?.[0];
+      const response = staticHubResponse(url, learnerId);
+      if (response) return response;
+      throw new Error(`Unexpected fetch: ${url}`);
     },
     requestStream: async (id, { signal, onSection, onCohortCandidates }) => {
       signals.set(id, signal);
@@ -826,31 +955,26 @@ test('premium learner switches isolate selection and ignore a late prior respons
       targetDoc,
     ),
     prepareGuideAssets: async () => guideTestAssets(),
-    eds: {
-      loadCSS: async () => true,
-      decorateSections() {},
-      decorateBlocks() {},
-      async loadSections() {
-        [hero, outline, discussion, resources, sandbox].forEach((render, index) => {
-          render(main.children[index]);
-        });
-      },
-    },
+    eds: staticHubEds(main),
   };
   const first = await loadPremiumHubPreview(main, { ...options, learnerId: 'DEMO_USER_013' });
+  assert.equal(placeholder.querySelector('.premium-guide-loading').hidden, false);
+  assert.equal(placeholder.querySelector('.premium-guide-loading').getAttribute('aria-hidden'), 'true');
+  assert.equal(placeholder.querySelector('[role="status"]').textContent, '');
   const second = await loadPremiumHubPreview(main, { ...options, learnerId: 'DEMO_USER_012' });
-  await second.cohortsReady;
+  await second.sectionsReady;
+  assert.equal(placeholder.querySelector('.premium-guide-loading').hidden, true);
   assert.equal(signals.get('DEMO_USER_013').aborted, true);
   assert.equal(signals.get('DEMO_USER_012').aborted, false);
   assert.notEqual(signals.get('DEMO_USER_013'), signals.get('DEMO_USER_012'));
   release();
-  await first.cohortsReady;
+  await first.sectionsReady;
   assert.equal(main.querySelector('.suggested-cohorts-card-link').getAttribute('href'), '/cohort/168938');
   assert.deepEqual(getCohortHandoff(main.querySelector('.suggested-cohorts')).presentation.selectedCohortIds, ['168938']);
   await ['DEMO_USER_011', 'DEMO_USER_014'].reduce(async (previous, learnerId) => {
     await previous;
     const result = await loadPremiumHubPreview(main, { ...options, learnerId });
-    await result.cohortsReady;
+    await result.sectionsReady;
     const handoff = getCohortHandoff(main.querySelector('.suggested-cohorts'));
     assert.deepEqual(handoff.selectedCohortIds, learnerId === 'DEMO_USER_011'
       ? ['168938', '168937'] : ['168938']);
@@ -859,11 +983,12 @@ test('premium learner switches isolate selection and ignore a late prior respons
   }, Promise.resolve());
 });
 
-test('query-only learner selection renders without controls or a demo notice and survives AI failure', async () => {
+test('query-selected and default learners render static and guide content', async () => {
   await Promise.all([
-    ['DEMO_USER_001', ''],
+    ['DEMO_USER_013', ''],
     ['DEMO_USER_011', '?learner=DEMO_USER_011'],
     ['DEMO_USER_012', '?learner=DEMO_USER_012'],
+    ['DEMO_USER_013_1', '?learner=DEMO_USER_013_1'],
   ].map(async ([learnerId, search]) => {
     const doc = createDocument();
     doc.defaultView = { location: new URL(`http://localhost:3000/for-you${search}`) };
@@ -872,46 +997,35 @@ test('query-only learner selection renders without controls or a demo notice and
     status.setAttribute('data-premium-status', '');
     const main = doc.createElement('main');
     doc.body.append(status, main);
-    PREMIUM_BLOCKS.forEach((name) => {
-      const target = doc.createElement('div');
-      target.className = name;
-      target.setAttribute('data-premium-block', '');
-      main.append(target);
-    });
-    const source = data();
-    source.learnerId = learnerId;
-    source.learner.id = learnerId;
-    const requests = [];
-    let releaseWelcome;
-    const pending = new Promise((resolve) => { releaseWelcome = resolve; });
+    addStaticHubBlocks(main);
+    const guidePlaceholder = doc.createElement('div');
+    guidePlaceholder.setAttribute('data-suggested-cohorts-placeholder', '');
+    main.append(guidePlaceholder);
+    doc.defaultView.sessionStorage = {
+      getItem: () => null,
+      setItem() {},
+    };
+    const requestedLearners = [];
     const result = await initPremiumHubPreview(main, {
-      apiOrigin: 'http://127.0.0.1:9081',
       fetchImpl: async (url) => {
-        requests.push(url);
-        if (url.endsWith('/welcome')) return pending;
-        return { ok: true, json: async () => source };
+        const response = staticHubResponse(url, learnerId);
+        if (response) return response;
+        throw new Error(`Unexpected fetch: ${url}`);
       },
-      eds: {
-        decorateSections() {},
-        decorateBlocks() {},
-        async loadSections() {
-          [hero, outline, discussion, resources, sandbox].forEach((render, index) => {
-            render(main.children[index]);
-          });
-        },
+      requestStream: async (requestedId, { onSection }) => {
+        requestedLearners.push(requestedId);
+        await onSection({ block: 'continue-learning' });
       },
+      parseSection: (event, targetDoc) => guideTestSection(event, targetDoc, [], []),
+      prepareGuideAssets: async () => guideTestAssets(),
+      eds: staticHubEds(main),
     });
-    assert.deepEqual(requests, [
-      `http://127.0.0.1:9081/api/mock/learners/${learnerId}/premium-hub`,
-      `http://127.0.0.1:9081/api/mock/learners/${learnerId}/premium-hub/welcome`,
-    ]);
-    assert.equal(doc.querySelector('[data-premium-learner]'), null);
-    assert.equal(status.textContent, '');
+    await Promise.all([result.welcomeReady, result.cohortsReady]);
+    assert.deepEqual(requestedLearners, [learnerId]);
+    assert.equal(doc.body.querySelector('.premium-demo-selector'), null);
     assert.equal(main.dataset.premiumState, 'ready');
-    assert.equal(main.querySelector('.welcome-title').textContent, 'Welcome Demo <learner>,');
-    releaseWelcome({ ok: true, json: async () => ({ status: 'fallback', text: null }) });
-    await result.welcomeReady;
-    assert.equal(main.querySelector('.welcome-title').textContent, 'Welcome Demo <learner>,');
-    assert.ok(status.textContent.includes('Default welcome retained'));
+    assert.ok(main.querySelector('.continue-learning'));
+    assert.equal(main.querySelector('.achievements'), null);
+    assert.ok(main.querySelector('.cohort-detail-enrolled'));
   }));
 });

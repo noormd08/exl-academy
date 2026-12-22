@@ -107,13 +107,13 @@ async function mount(main, dependencies) {
     ? element(
       doc,
       'p',
-      'Synthetic POC metadata: mock cohort images and product associations only.',
+      'Demo metadata: mock cohort images and product associations only.',
       'cohort-poc-notice',
     )
     : null;
   if (cohortPocNotice) {
     cohortPocNotice.setAttribute('role', 'note');
-    const pocLabel = 'Synthetic POC metadata: ';
+    const pocLabel = 'Demo metadata: ';
     cohortPocNotice.textContent = `${pocLabel}mock cohort images and product associations only.`;
   }
   const wrapper = element(doc, 'div', '', 'default-content-wrapper');
@@ -214,7 +214,8 @@ async function mount(main, dependencies) {
           if (current !== generation || signal.aborted) return;
           staging = doc.createElement('div');
           const node = parseSection(event, doc);
-          if (['continue-learning', 'recommended-learning', 'learning-path'].includes(event.block)) {
+          if (['continue-learning', 'recommended-learning', 'learning-path',
+            'recommended-learnings', 'personalized-learning-paths'].includes(event.block)) {
             bindAdaptiveHandoff(node.querySelector(`.${event.block}`), event.block, event.adaptivePresentation);
           }
           if (event.block === 'suggested-cohorts' && cohortCandidates !== null) {
@@ -257,7 +258,7 @@ async function mount(main, dependencies) {
           }
           const greeting = results.querySelector('.personalized-hero-header > h1');
           if (greeting) setGreeting(greeting.textContent);
-          status.textContent = 'Loading personalized sections...';
+          status.textContent = '';
         };
         const onCohortCandidates = (items) => {
           if (current === generation && !signal.aborted) {

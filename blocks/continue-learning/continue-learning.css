@@ -94,16 +94,46 @@
   padding: 20px 0;
 }
 
+.continue-learning .continue-learning-layout-featured-progress > .continue-learning-featured {
+  grid-column: 1 / -1;
+}
+
+.continue-learning .continue-learning-layout-resume-hero {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.continue-learning .continue-learning-layout-resume-hero .learning-card {
+  overflow: hidden;
+  border: 0;
+  background: var(--exl-learning-color-light);
+  box-shadow: none;
+}
+
+.continue-learning :is(.continue-learning-layout-resume-hero, .continue-learning-layout-scrolling-row)
+  .learning-card:not(.learning-has-media)::before {
+  display: block;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 9;
+  background-color: var(--exl-learning-color-light);
+  background-image: radial-gradient(var(--exl-learning-color-border) 1px, transparent 1px);
+  background-size: 18px 18px;
+  content: "";
+}
+
+.continue-learning .continue-learning-layout-resume-hero .learning-card-body {
+  padding: 24px;
+}
+
+.continue-learning .continue-learning-layout-resume-hero .learning-card-title {
+  font-size: 24px;
+}
+
 .continue-learning .continue-learning-layout-resume-list .continue-learning-featured .learning-card-body {
   padding: 24px;
 }
 
 .continue-learning .continue-learning-layout-resume-list .continue-learning-featured .learning-card-title {
   font-size: 24px;
-}
-
-.continue-learning .continue-learning-layout-featured-progress > .continue-learning-featured {
-  grid-column: 1 / -1;
 }
 
 .continue-learning .continue-learning-featured > .learning-card {
@@ -133,13 +163,70 @@
   margin-top: 0;
 }
 
+.continue-learning .continue-learning-navigation {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.continue-learning .continue-learning-navigation button {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border: 1px solid var(--exl-learning-color-border);
+  border-radius: 50%;
+  padding: 0;
+  background: var(--exl-learning-color-card);
+  color: var(--exl-learning-color-text);
+  font-size: 0;
+}
+
+.continue-learning .continue-learning-navigation button::before {
+  content: "\2190";
+  font-size: 22px;
+}
+
+.continue-learning .continue-learning-navigation button + button::before {
+  content: "\2192";
+}
+
+.continue-learning .continue-learning-navigation [aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.continue-learning .learning-grid.continue-learning-layout-scrolling-row {
+  display: flex;
+  gap: 24px;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+
+.continue-learning .continue-learning-layout-scrolling-row > li {
+  flex: 0 0 min(100%, 20rem);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
 .mock-my-hub-shell .continue-learning .learning-grid[class*="continue-learning-layout-"] {
   display: grid;
+}
+
+.mock-my-hub-shell .continue-learning .learning-grid.continue-learning-layout-scrolling-row {
+  display: flex;
+  flex-wrap: nowrap;
 }
 
 .mock-my-hub-shell .continue-learning .learning-grid[class*="continue-learning-layout-"]
   .learning-card:not(:has(.learning-media))::before {
   display: none;
+}
+
+.mock-my-hub-shell .continue-learning .learning-grid:is(.continue-learning-layout-resume-hero, .continue-learning-layout-scrolling-row)
+  .learning-card:not(.learning-has-media)::before {
+  display: block;
 }
 
 .mock-my-hub-shell .continue-learning .learning-card:not(:has(.learning-media)) > .continue-learning-format {
@@ -159,6 +246,23 @@
   .continue-learning .continue-learning-layout-resume-list .learning-card {
     flex-direction: row;
     column-gap: 20px;
+  }
+
+  .continue-learning .continue-learning-layout-resume-hero .learning-card {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .continue-learning .continue-learning-layout-resume-hero .learning-media,
+  .continue-learning .continue-learning-layout-resume-hero .learning-card:not(.learning-has-media)::before {
+    flex: 0 0 40%;
+    width: 40%;
+    align-self: stretch;
+  }
+
+  .continue-learning .continue-learning-layout-resume-hero .learning-card-body {
+    flex: 1;
+    min-width: 0;
   }
 
   .continue-learning .continue-learning-layout-resume-list .learning-media {

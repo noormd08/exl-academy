@@ -14,7 +14,18 @@ import { bindAdaptiveHandoff } from './adaptive-presentation.js';
 
 const guideRequests = new WeakMap();
 const SESSION_KEY = 'exl-academy:premium-preview-session:v1';
-const WELCOME_KEY = 'exl-academy:premium-welcome:v1:';
+const WELCOME_KEY = 'exl-academy:premium-welcome:v2:';
+const PREMIUM_HUB_GUIDE_BLOCKS = Object.freeze([
+  'suggested-cohorts',
+  'continue-learning',
+  'recommended-learnings',
+  'personalized-learning-paths',
+]);
+const PREMIUM_HUB_ADAPTIVE_CAPABILITIES = Object.freeze([
+  'continueLearningPresentationV1',
+  'recommendedLearningsPresentationV1',
+  'personalizedLearningPathsPresentationV1',
+]);
 
 function previewSession(view) {
   try {
@@ -96,6 +107,36 @@ async function loadLegacySuggestedCohorts(main, {
   }
 }
 
+function createGuideLoading(doc) {
+  const container = doc.createElement('div');
+  container.className = 'premium-guide-loading';
+  container.setAttribute('aria-hidden', 'true');
+  ['Suggested Cohorts', 'Continue Learning', 'Recommended Learnings', 'Personalized Learning Paths']
+    .forEach((title) => {
+      const section = doc.createElement('section');
+      const heading = doc.createElement('h2');
+      heading.textContent = title;
+      const cards = doc.createElement('div');
+      cards.className = 'premium-guide-loading-cards';
+      for (let index = 0; index < 4; index += 1) {
+        const card = doc.createElement('div');
+        card.className = 'premium-guide-loading-card';
+        card.append(doc.createElement('div'), doc.createElement('div'), doc.createElement('div'));
+        cards.append(card);
+      }
+      section.append(heading, cards);
+      container.append(section);
+    });
+  return container;
+}
+
+export function isPremiumHubRoute(location) {
+  const params = new URLSearchParams(location.search);
+  return ['localhost', '127.0.0.1'].includes(location.hostname)
+    && /^\/for-you(?:\/|\.html)?$/.test(location.pathname)
+    && !['mockForYou', 'mockLearnerPage'].some((mode) => params.get(mode) === '1');
+}
+
 async function loadGuideSections(main, {
   learnerId, fetchImpl, eds, signal, session, requestStream = requestGuideStream,
   parseSection = parseMockEdsSection, prepareAssets = prepareLocalEdsAssets,
@@ -109,7 +150,8 @@ async function loadGuideSections(main, {
   retry.type = 'button';
   retry.textContent = 'Retry';
   retry.hidden = true;
-  placeholder.replaceChildren(status, retry);
+  const loading = createGuideLoading(doc);
+  placeholder.replaceChildren(status, retry, loading);
   let generation = 0;
   let displayed;
   let activeRequestId;
@@ -137,8 +179,9 @@ async function loadGuideSections(main, {
     const requestId = crypto.randomUUID();
     activeRequestId = requestId;
     status.setAttribute('role', 'status');
-    status.textContent = 'Loading personalized sections...';
+    status.textContent = '';
     retry.hidden = true;
+    loading.hidden = false;
     // eslint-disable-next-line no-console
     console.info(`[premium-hub] guide ${requestId} started for ${learnerId}`);
     try {
@@ -148,13 +191,17 @@ async function loadGuideSections(main, {
         fetchImpl,
         adaptiveCohorts: true,
         adaptiveLearning: true,
+        adaptiveLearningCapabilities: PREMIUM_HUB_ADAPTIVE_CAPABILITIES,
+        requiredSections: PREMIUM_HUB_GUIDE_BLOCKS,
         requestId,
         ...(session ? { previewSession: session.id } : {}),
         onCohortCandidates: (items) => { candidates = validateCohortCandidates(items); },
         onSection: (event) => {
-          if (signal.aborted || current !== generation || event.block === 'personalized-hero-carousel') return;
+          if (signal.aborted || current !== generation
+            || !PREMIUM_HUB_GUIDE_BLOCKS.includes(event.block)) return;
           const section = parseSection(event, doc);
-          if (['continue-learning', 'recommended-learning', 'learning-path'].includes(event.block)) {
+          if (['continue-learning', 'recommended-learnings', 'personalized-learning-paths']
+            .includes(event.block)) {
             bindAdaptiveHandoff(section.querySelector(`.${event.block}`), event.block, event.adaptivePresentation);
           }
           if (event.block === 'suggested-cohorts') {
@@ -201,6 +248,7 @@ async function loadGuideSections(main, {
       // eslint-disable-next-line no-console
       console.warn(`[premium-hub] guide ${requestId} unavailable: ${error.message}`);
     } finally {
+      if (current === generation) loading.hidden = true;
       if (activeRequestId === requestId) activeRequestId = null;
     }
   }
@@ -217,7 +265,7 @@ export default async function loadPremiumHubPreview(main, {
     ['localhost', '127.0.0.1'].includes(main.ownerDocument.defaultView.location.hostname),
     'Premium My Hub demo is local-only.',
   );
-  requireHub(/^DEMO_USER_(001|01[1-4])$/.test(learnerId), 'Choose a supported demo learner.');
+  requireHub(/^DEMO_USER_(?:001|01[1-4](?:_1)?)$/.test(learnerId), 'Choose a supported demo learner.');
   guideRequests.get(main)?.abort();
   const guideController = new AbortController();
   guideRequests.set(main, guideController);
@@ -232,7 +280,11 @@ export default async function loadPremiumHubPreview(main, {
   const blocks = [...main.querySelectorAll('[data-premium-block]')];
   requireHub(blocks.length === PREMIUM_BLOCKS.length
     && blocks.every((block, index) => block.classList.contains(PREMIUM_BLOCKS[index])), 'Invalid mandatory block composition.');
-  blocks.forEach((block) => bindPremiumHub(block, data));
+  blocks.forEach((block) => {
+    delete block.dataset.premiumState;
+    block.replaceChildren();
+    bindPremiumHub(block, data);
+  });
   const framework = eds || await import('./aem.js');
   framework.decorateSections(main);
   framework.decorateBlocks(main);
@@ -276,14 +328,12 @@ export default async function loadPremiumHubPreview(main, {
       console.warn(`[premium-hub] ${error.message}`);
     } finally { clearTimeout(timeout); }
   })();
-  return { data, welcomeReady, cohortsReady };
-}
-
-export function isPremiumHubRoute(location) {
-  const params = new URLSearchParams(location.search);
-  return ['localhost', '127.0.0.1'].includes(location.hostname)
-    && /^\/for-you(?:\/|\.html)?$/.test(location.pathname)
-    && !['mockForYou', 'mockLearnerPage'].some((mode) => params.get(mode) === '1');
+  return {
+    data,
+    welcomeReady,
+    cohortsReady,
+    sectionsReady: cohortsReady,
+  };
 }
 
 export function mountPremiumHubPage(main, template) {
@@ -294,16 +344,16 @@ export function mountPremiumHubPage(main, template) {
   requireHub(source && navigation && status, 'The local My Hub page template is unavailable.');
   const content = doc.importNode(source, true);
   const sidebar = doc.importNode(navigation, true);
-  sidebar.querySelector('a').setAttribute('href', '/for-you');
-  main.querySelectorAll('.pl-hub').forEach((placeholder) => {
-    placeholder.classList.remove('pl-hub');
-    if (!placeholder.children.length && !placeholder.textContent.trim()) {
-      const parent = placeholder.parentElement;
-      placeholder.remove();
-      if (parent !== main && !parent.children.length && !parent.textContent.trim()) parent.remove();
-    }
+  const navToggle = sidebar.querySelector('.nav-toggle');
+  sidebar.classList.remove('is-collapsed');
+  navToggle?.setAttribute('aria-expanded', 'true');
+  navToggle?.addEventListener('click', () => {
+    const expanded = navToggle.getAttribute('aria-expanded') !== 'true';
+    if (expanded) sidebar.classList.remove('is-collapsed');
+    else sidebar.classList.add('is-collapsed');
+    navToggle.setAttribute('aria-expanded', String(expanded));
   });
-  main.prepend(...content.children);
+  main.replaceChildren(...content.children);
   main.setAttribute('data-premium-preview', '');
   main.before(sidebar, doc.importNode(status, true));
   doc.body.classList.add('premium-hub-preview');
@@ -314,7 +364,7 @@ export function initPremiumHubPreview(main, options = {}) {
   const doc = main.ownerDocument;
   const view = doc.defaultView;
   const params = new URLSearchParams(view.location.search);
-  const learnerId = params.get('learner') ?? 'DEMO_USER_001';
+  const learnerId = params.get('learner') ?? 'DEMO_USER_013';
   return loadPremiumHubPreview(main, { ...options, learnerId });
 }
 

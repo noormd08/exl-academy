@@ -29,6 +29,10 @@ export const ROLE_DEMO_LEARNERS = Object.freeze([
   Object.freeze({ id: 'DEMO_USER_012', label: 'Developer' }),
   Object.freeze({ id: 'DEMO_USER_013', label: 'Administrator' }),
   Object.freeze({ id: 'DEMO_USER_014', label: 'Business Leader' }),
+  Object.freeze({ id: 'DEMO_USER_011_1', label: 'Business User B' }),
+  Object.freeze({ id: 'DEMO_USER_012_1', label: 'Developer B' }),
+  Object.freeze({ id: 'DEMO_USER_013_1', label: 'Administrator B' }),
+  Object.freeze({ id: 'DEMO_USER_014_1', label: 'Business Leader B' }),
 ]);
 
 // Frontend implementation support, not a replacement for backend registry eligibility.

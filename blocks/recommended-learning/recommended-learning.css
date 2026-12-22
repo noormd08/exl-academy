@@ -20,8 +20,19 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.recommended-learning .recommended-learning-shelf + .recommended-learning-shelf {
-  margin-top: 32px;
+.recommended-learning .recommended-learning-layout-format-shelves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px 24px;
+}
+
+.recommended-learning .recommended-learning-shelf {
+  min-width: 0;
+}
+
+.recommended-learning .recommended-learning-layout-format-shelves .learning-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
 }
 
 .recommended-learning .recommended-learning-shelf-heading {
@@ -44,9 +55,18 @@
   width: 100%;
   margin-bottom: 12px;
   border-radius: var(--exl-learning-radius-inner);
-  background-color: var(--exl-learning-color-light);
-  background-image: radial-gradient(var(--exl-learning-color-border) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background: radial-gradient(circle at 72% 80%, #42b6a4 0 34%, transparent 34%),
+    radial-gradient(circle at 25% 25%, #f8d767 0 18%, transparent 18%), #105967;
+}
+
+.recommended-learning .recommended-learning-shelf:nth-child(3n+2) .learning-card:not(.learning-has-media)::before {
+  background: radial-gradient(circle at 75% 20%, #8b67e8 0 34%, transparent 34%),
+    radial-gradient(circle at 28% 80%, #b8a4ed 0 20%, transparent 20%), #ebe6fb;
+}
+
+.recommended-learning .recommended-learning-shelf:nth-child(3n) .learning-card:not(.learning-has-media)::before {
+  background: radial-gradient(circle at 75% 25%, #ffd783 0 25%, transparent 25%),
+    radial-gradient(circle at 20% 85%, #f68350 0 30%, transparent 30%), #ffb02e;
 }
 
 .recommended-learning .recommended-learning-layout-format-shelves .learning-card-body {
@@ -63,18 +83,31 @@
   border-radius: var(--exl-learning-radius-inner);
 }
 
-.mock-my-hub-shell .recommended-learning :is(.recommended-learning-layout-compact-list, .recommended-learning-layout-featured-discovery, .recommended-learning-layout-format-shelves) .learning-card {
+.mock-my-hub-shell .recommended-learning :is(.recommended-learning-layout-compact-list, .recommended-learning-layout-featured-discovery) .learning-card {
   border: 1px solid var(--exl-learning-color-border);
   background: var(--exl-learning-color-card);
+}
+
+.mock-my-hub-shell .recommended-learning :is(.recommended-learning-layout-compact-list, .recommended-learning-layout-featured-discovery) .learning-card-body {
+  padding: var(--exl-learning-card-padding);
+}
+
+.mock-my-hub-shell .recommended-learning .recommended-learning-layout-format-shelves .learning-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mock-my-hub-shell .recommended-learning .recommended-learning-layout-format-shelves .learning-card {
+  border: 0;
+  background: transparent;
+}
+
+.mock-my-hub-shell .recommended-learning .recommended-learning-layout-format-shelves .learning-card-body {
+  padding: 0;
 }
 
 .mock-my-hub-shell .recommended-learning .recommended-learning-layout-featured-discovery .recommended-learning-featured > .learning-card {
   border-color: var(--exl-learning-color-focus);
   background: var(--exl-learning-color-accent-soft);
-}
-
-.mock-my-hub-shell .recommended-learning :is(.recommended-learning-layout-compact-list, .recommended-learning-layout-featured-discovery, .recommended-learning-layout-format-shelves) .learning-card-body {
-  padding: var(--exl-learning-card-padding);
 }
 
 @media (width >= 600px) {
@@ -92,11 +125,37 @@
     align-self: flex-start;
     border-radius: 11px 0 0 11px;
   }
+
+  .recommended-learning .recommended-learning-layout-format-shelves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recommended-learning :is(.recommended-learning-shelf-span-2, .recommended-learning-shelf-span-3) {
+    grid-column: span 2;
+  }
+
+  .recommended-learning :is(.recommended-learning-shelf-span-2, .recommended-learning-shelf-span-3) .learning-grid,
+  .mock-my-hub-shell .recommended-learning :is(.recommended-learning-shelf-span-2, .recommended-learning-shelf-span-3) .learning-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (width >= 900px) {
   .recommended-learning .learning-grid {
     --exl-learning-columns: 3;
+  }
+
+  .recommended-learning .recommended-learning-layout-format-shelves {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .recommended-learning .recommended-learning-shelf-span-3 {
+    grid-column: span 3;
+  }
+
+  .recommended-learning .recommended-learning-shelf-span-3 .learning-grid,
+  .mock-my-hub-shell .recommended-learning .recommended-learning-shelf-span-3 .learning-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

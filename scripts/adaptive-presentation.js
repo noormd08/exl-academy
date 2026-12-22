@@ -2,12 +2,18 @@ export const ADAPTIVE_CAPABILITIES = Object.freeze([
   'continueLearningPresentationV1',
   'recommendedLearningPresentationV1',
   'learningPathPresentationV1',
+  'recommendedLearningsPresentationV1',
+  'personalizedLearningPathsPresentationV1',
 ]);
 
 const keys = Object.freeze({
-  'continue-learning': ['progress-grid', 'resume-list', 'featured-progress'],
+  'continue-learning': ['progress-grid', 'resume-list', 'featured-progress', 'resume-hero', 'scrolling-row'],
   'recommended-learning': ['discovery-grid', 'featured-discovery', 'format-shelves', 'compact-list'],
   'learning-path': ['guided-timeline', 'compact-stepper'],
+  'recommended-learnings': ['mixed-shelf', 'featured-shelf', 'role-shelf', 'single-recommendation'],
+  'personalized-learning-paths': [
+    'status-grouped', 'continue-path-hero', 'path-list', 'single-path', 'title-led-tiles',
+  ],
 });
 const handoffs = new WeakMap();
 

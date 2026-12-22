@@ -32,6 +32,8 @@ const cases = ['progress-grid', 'resume-list', 'featured-progress'].flatMap((key
   [1, 2, 4, 8].map((count) => ({ label: `${key}: ${count} course${count === 1 ? '' : 's'}`, key, count }))
 ));
 cases.push(
+  { label: 'Resume hero: one course', key: 'resume-hero', count: 1 },
+  { label: 'Scrolling row: eight courses', key: 'scrolling-row', count: 8 },
   { label: 'Missing presentation: fallback', count: 2 },
   { label: 'Invalid presentation: fallback', key: 'invalid', count: 2 },
   { label: 'Empty collection', key: 'resume-list', count: 0 },

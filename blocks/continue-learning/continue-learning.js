@@ -5,7 +5,8 @@ import {
 import { getAdaptivePresentation } from '../../scripts/adaptive-presentation.js';
 
 const instances = new WeakMap();
-const PRESENTATIONS = new Set(['progress-grid', 'resume-list', 'featured-progress']);
+const PRESENTATIONS = new Set(['progress-grid', 'resume-list', 'featured-progress', 'resume-hero', 'scrolling-row']);
+let listNumber = 0;
 
 export function dispose(block) {
   instances.get(block)?.forEach((cleanup) => cleanup());
@@ -19,6 +20,8 @@ export function decorateContinueLearning(block, { presentation } = {}) {
     }));
     const layout = PRESENTATIONS.has(presentation)
       && (presentation !== 'featured-progress' || items.length >= 2)
+      && (presentation !== 'resume-hero' || items.length === 1)
+      && (presentation !== 'scrolling-row' || items.length >= 6)
       ? presentation : 'progress-grid';
     const list = cardList(doc, items, (item) => {
       const { article, body } = learningCard(doc, item);
@@ -62,7 +65,7 @@ export function decorateContinueLearning(block, { presentation } = {}) {
     };
     updateFeatured();
     const categories = [...new Set(items.map((item) => item.category).filter(Boolean))];
-    if (!categories.length) return list;
+    if (!categories.length && layout !== 'scrolling-row') return list;
     const choices = categories.length > 1 || items.some((item) => !item.category)
       ? [null, ...categories] : categories;
     const content = el(doc, 'div', 'learning-content continue-learning-content');
@@ -74,6 +77,7 @@ export function decorateContinueLearning(block, { presentation } = {}) {
     status.setAttribute('aria-live', 'polite');
     status.setAttribute('aria-atomic', 'true');
     const cleanups = [];
+    let updateNavigation = () => {};
     const buttons = choices.map((category, index) => {
       const button = el(doc, 'button', '', category ?? 'All');
       button.type = 'button';
@@ -85,6 +89,7 @@ export function decorateContinueLearning(block, { presentation } = {}) {
           if (!card.hidden) visible += 1;
         });
         updateFeatured();
+        updateNavigation();
         buttons.forEach((filter) => filter.setAttribute('aria-pressed', String(filter === button)));
         status.textContent = visible ? `${visible} ${visible === 1 ? 'course' : 'courses'} shown.` : 'No courses match this filter.';
       };
@@ -93,8 +98,53 @@ export function decorateContinueLearning(block, { presentation } = {}) {
       filters.append(button);
       return button;
     });
+    if (categories.length) content.append(filters, status);
+    if (layout === 'scrolling-row') {
+      const view = doc.defaultView || window;
+      const navigation = el(doc, 'div', 'continue-learning-navigation');
+      listNumber += 1;
+      list.id = `continue-learning-row-${listNumber}`;
+      list.tabIndex = 0;
+      list.setAttribute('aria-label', 'Continue learning courses');
+      const previous = el(doc, 'button', '', 'Previous');
+      const next = el(doc, 'button', '', 'Next');
+      const update = () => {
+        previous.setAttribute('aria-disabled', String(list.scrollLeft <= 1));
+        next.setAttribute('aria-disabled', String(list.scrollLeft + list.clientWidth >= list.scrollWidth - 1));
+      };
+      updateNavigation = update;
+      [previous, next].forEach((button, index) => {
+        button.type = 'button';
+        button.setAttribute('aria-label', `${index === 0 ? 'Previous' : 'Next'} courses`);
+        button.setAttribute('aria-controls', list.id);
+        const onClick = () => {
+          if (button.getAttribute('aria-disabled') === 'true') return;
+          list.scrollBy({
+            left: (index === 0 ? -1 : 1) * list.clientWidth,
+            behavior: view.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+          });
+        };
+        button.addEventListener('click', onClick);
+        cleanups.push(() => button.removeEventListener('click', onClick));
+      });
+      list.addEventListener('scroll', update, { passive: true });
+      view.addEventListener('resize', update);
+      let observer;
+      if (typeof view.ResizeObserver === 'function') {
+        observer = new view.ResizeObserver(update);
+        observer.observe(list);
+      }
+      cleanups.push(() => {
+        observer?.disconnect();
+        list.removeEventListener('scroll', update);
+        view.removeEventListener('resize', update);
+      });
+      navigation.append(previous, next);
+      content.append(navigation);
+      update();
+    }
     instances.set(block, cleanups);
-    content.append(filters, status, list);
+    content.append(list);
     return content;
   });
 }

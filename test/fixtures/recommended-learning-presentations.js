@@ -37,6 +37,9 @@ const cases = [
   }))
 ));
 cases.push(
+  {
+    label: 'Format shelves: three different formats', key: 'format-shelves', indexes: [2, 4, 5],
+  },
   { label: 'Missing presentation: fallback', count: 2 },
   { label: 'Invalid presentation: fallback', key: 'invalid', count: 2 },
   { label: 'Empty selection', key: 'compact-list', count: 0 },
@@ -50,7 +53,9 @@ cases.forEach((example) => {
   section.className = 'fixture-case';
   const heading = document.createElement('h2');
   heading.textContent = example.label;
-  const records = data.items.slice(0, example.count).map((item) => ({ ...item }));
+  const records = (example.indexes
+    ? example.indexes.map((index) => data.items[index])
+    : data.items.slice(0, example.count)).map((item) => ({ ...item }));
   if (example.invalid) records[0].kind = 'cohort';
   const block = rawBlock('recommended-learning', records, document);
   section.append(heading, block);

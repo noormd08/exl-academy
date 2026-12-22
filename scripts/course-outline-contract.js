@@ -240,7 +240,7 @@ function validate(data) {
       'A program cannot be renamed to a cohort.',
     );
     supplied(context.title);
-    requireContent(/^DEMO_USER_[0-9]{3}$/.test(binding.learnerId) && binding.enrollmentId === `${binding.learnerId}/${context.id}`
+    requireContent(/^DEMO_USER_(?:[0-9]{3}|01[1-4]_1)$/.test(binding.learnerId) && binding.enrollmentId === `${binding.learnerId}/${context.id}`
       && binding.contextId === context.id && binding.instanceId === context.instanceId && binding.membershipId === null, 'Incorrect canonical outline binding.');
     if (context.instanceId !== null) identity(context.instanceId, 'programInstance:synthetic:');
     date(context.startDate);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import decorate, {
   decorateContinueLearning, dispose,
 } from '../blocks/continue-learning/continue-learning.js';
-import { rawBlock, snapshot } from './helpers/learning-dom.js';
+import { createDocument, rawBlock, snapshot } from './helpers/learning-dom.js';
 
 const courses = [
   {
@@ -115,6 +115,53 @@ test('missing, unsupported and incompatible presentation keys use the original g
   assert.equal(one.dataset.continueLearningPresentation, 'progress-grid');
   assert.equal(one.querySelectorAll('.continue-learning-featured').length, 0);
   dispose(one);
+});
+
+test('resume hero presents exactly one started course without changing its progress or action', () => {
+  const block = fixture('resume-hero', [courses[0]]);
+  assert.equal(block.dataset.continueLearningPresentation, 'resume-hero');
+  assert.equal(block.querySelector('progress').getAttribute('value'), courses[0].progressPercent);
+  assert.equal(block.querySelector('a').getAttribute('href'), courses[0].action.href);
+  assert.equal(block.querySelector('img').getAttribute('alt'), courses[0].image.alt);
+  dispose(block);
+  const multiple = fixture('resume-hero');
+  assert.equal(multiple.dataset.continueLearningPresentation, 'progress-grid');
+  assert.equal(multiple.querySelectorAll('[data-learning-item]').length, courses.length);
+  dispose(multiple);
+});
+
+test('scrolling row retains all courses and provides working disposable navigation', () => {
+  const doc = createDocument();
+  const callbacks = new Map();
+  doc.defaultView = {
+    matchMedia: () => ({ matches: true }),
+    addEventListener: (name, callback) => callbacks.set(name, callback),
+    removeEventListener: (name) => callbacks.delete(name),
+  };
+  const items = Array.from({ length: 6 }, (_, index) => ({
+    ...courses[index % courses.length], loId: `course:scroll-${index}`,
+  }));
+  const block = rawBlock('continue-learning', items, doc);
+  decorateContinueLearning(block, { presentation: 'scrolling-row' });
+  assert.equal(block.dataset.continueLearningPresentation, 'scrolling-row');
+  assert.equal(block.querySelectorAll('[data-learning-item]').length, 6);
+  const list = block.querySelector('.learning-grid');
+  list.clientWidth = 300;
+  list.scrollWidth = 900;
+  list.scrollLeft = 0;
+  let movement;
+  list.scrollBy = (value) => { movement = value; };
+  callbacks.get('resize')();
+  const [previous, next] = block.querySelectorAll('.continue-learning-navigation')[0].querySelectorAll('button');
+  assert.equal(previous.getAttribute('aria-disabled'), 'true');
+  next.dispatch('click');
+  assert.deepEqual(movement, { left: 300, behavior: 'instant' });
+  dispose(block);
+  assert.equal(callbacks.size, 0);
+  assert.equal(next.listeners.size, 0);
+  const incompatible = fixture('scrolling-row');
+  assert.equal(incompatible.dataset.continueLearningPresentation, 'progress-grid');
+  dispose(incompatible);
 });
 
 test('empty and invalid input keep existing empty and error behavior', () => {

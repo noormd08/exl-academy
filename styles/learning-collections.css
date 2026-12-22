@@ -179,6 +179,283 @@
   display: none;
 }
 
+.learning-collection.learning-collection-adaptive {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1248px;
+  margin-inline: auto;
+  border-radius: 16px;
+  padding: 40px 24px;
+  background: #fff;
+}
+
+.learning-collection-adaptive h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.learning-collection-adaptive .learning-collection-role {
+  margin: 8px 0 0;
+  color: #626262;
+  font-size: 15px;
+}
+
+.learning-collection-adaptive .learning-collection-list {
+  margin-top: 24px;
+}
+
+.learning-collection-adaptive .learning-collection-card {
+  flex-basis: min(100%, 18rem);
+}
+
+.learning-collection-adaptive .learning-collection-media {
+  aspect-ratio: 1.56;
+  background: radial-gradient(circle at 75% 20%, #8b67e8 0 34%, transparent 34%),
+    radial-gradient(circle at 28% 80%, #b8a4ed 0 20%, transparent 20%), #ebe6fb;
+}
+
+.learning-collection-adaptive [data-collection-kind="course"] .learning-collection-media {
+  background: radial-gradient(circle at 72% 80%, #42b6a4 0 34%, transparent 34%),
+    radial-gradient(circle at 25% 25%, #f8d767 0 18%, transparent 18%), #105967;
+}
+
+.learning-collection-adaptive .learning-collection-path-art {
+  align-items: center;
+  aspect-ratio: 1.35;
+  background: radial-gradient(circle at 90% 15%, rgb(255 255 255 / 15%) 0 30%, transparent 30%),
+    linear-gradient(135deg, #f13239, #bd0d5f);
+}
+
+.learning-collection-adaptive .learning-collection-card:nth-child(3n+2) .learning-collection-path-art {
+  background: radial-gradient(circle at 90% 15%, rgb(255 255 255 / 15%) 0 30%, transparent 30%),
+    linear-gradient(135deg, #a527aa, #60298b);
+}
+
+.learning-collection-adaptive .learning-collection-art-label {
+  max-width: 75%;
+  margin-left: 16px;
+  border-radius: 6px;
+  background: rgb(48 5 38 / 75%);
+}
+
+.learning-collection-adaptive .learning-collection-duration {
+  border-radius: 24px;
+  padding: 6px 12px;
+  font-weight: 700;
+}
+
+.learning-collection-adaptive .learning-collection-media-kind {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  border-radius: 24px;
+  padding: 6px 12px;
+  background: #fff;
+  color: #242424;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.learning-collection-adaptive .learning-collection-description {
+  margin: 8px 0;
+  color: #626262;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.learning-collection-adaptive .learning-collection-state {
+  border-radius: 24px;
+  padding: 4px 10px;
+  background: #ebebeb;
+  color: #242424;
+  font-weight: 700;
+}
+
+.learning-collection-adaptive .learning-collection-card :is(h3, h4) {
+  margin: 0 0 8px;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.learning-collection-adaptive.learning-collection-layout-title-led-tiles .learning-collection-card .learning-collection-path-art {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 20px;
+  color: #fff;
+}
+
+.learning-collection-layout-title-led-tiles .learning-collection-art-label {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.learning-collection-layout-title-led-tiles .learning-collection-card .learning-collection-media h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 20px;
+}
+
+.learning-collection-layout-status-grouped .learning-collection-list,
+.learning-collection-layout-continue-path-hero .learning-collection-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  overflow: visible;
+}
+
+.learning-collection-layout-continue-path-hero .learning-collection-hero {
+  grid-column: 1 / -1;
+}
+
+.learning-collection-adaptive .learning-collection-group {
+  min-width: 0;
+  list-style: none;
+}
+
+.learning-collection-adaptive .learning-collection-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.learning-collection-adaptive .learning-collection-group-count {
+  border-radius: 50%;
+  padding: 3px 9px;
+  background: #eee;
+  font-size: 13px;
+}
+
+.learning-collection-adaptive .learning-collection-group-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learning-collection-layout-featured-shelf .learning-collection-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: visible;
+}
+
+.learning-collection-layout-single-recommendation .learning-collection-list,
+.learning-collection-layout-single-path .learning-collection-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: visible;
+}
+
+.learning-collection-adaptive .learning-collection-featured-support {
+  min-width: 0;
+  list-style: none;
+}
+
+.learning-collection-adaptive .learning-collection-featured-support-list {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learning-collection-adaptive .learning-collection-hero article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f5f5f5;
+}
+
+.learning-collection-adaptive .learning-collection-hero .learning-collection-media {
+  height: 100%;
+  min-height: 220px;
+  border-radius: 0;
+}
+
+.learning-collection-adaptive .learning-collection-hero .learning-collection-body {
+  align-self: center;
+  padding: 24px;
+}
+
+.learning-collection-layout-featured-shelf .learning-collection-hero article {
+  display: block;
+  border-radius: 0;
+  background: transparent;
+}
+
+.learning-collection-layout-featured-shelf .learning-collection-hero .learning-collection-media {
+  height: auto;
+  min-height: 0;
+  border-radius: 8px;
+}
+
+.learning-collection-layout-featured-shelf .learning-collection-hero .learning-collection-body {
+  padding: 12px 0 0;
+}
+
+.learning-collection-adaptive .learning-collection-featured-support article {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.learning-collection-adaptive .learning-collection-featured-support .learning-collection-body {
+  padding-top: 0;
+}
+
+.learning-collection-adaptive .learning-collection-kind + .learning-collection-kind {
+  margin-left: 8px;
+}
+
+.learning-collection-layout-path-list .learning-collection-list {
+  display: grid;
+  gap: 0;
+  overflow: visible;
+}
+
+.learning-collection-layout-path-list .learning-collection-card {
+  border-bottom: 1px solid #ddd;
+  padding: 16px 0;
+}
+
+.learning-collection-adaptive.learning-collection-layout-path-list .learning-collection-media {
+  display: none;
+}
+
+.learning-collection-adaptive.learning-collection-layout-path-list .learning-collection-body {
+  padding-top: 0;
+}
+
+@media (width >= 700px) {
+  .learning-collection-adaptive:not(.learning-collection-layout-featured-shelf) .learning-collection-hero article {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (width < 700px) {
+  .learning-collection.learning-collection-adaptive {
+    padding: 24px 16px;
+  }
+
+  .learning-collection-layout-featured-shelf .learning-collection-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .learning-collection-layout-status-grouped .learning-collection-list,
+  .learning-collection-layout-continue-path-hero .learning-collection-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (forced-colors: active) {
   .learning-collection .learning-collection-media {
     border: 1px solid canvastext;

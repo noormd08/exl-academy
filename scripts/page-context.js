@@ -19,7 +19,7 @@ export function routeFor(path) {
   if (!type) return undefined;
   return { pageType: type, entityType: type, entityId: path.match(DETAIL_ROUTES[type])[1] };
 }
-const validLearner = (id) => /^DEMO_USER_00[1-9]$|^DEMO_USER_01[0-4]$/.test(id);
+const validLearner = (id) => /^DEMO_USER_(?:00[1-9]|010|01[1-4](?:_1)?)$/.test(id);
 const emptyState = () => ({
   schemaVersion: 1, activeLearnerId: null, currentPath: null, histories: {},
 });
